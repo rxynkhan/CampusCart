@@ -143,7 +143,7 @@ begin
  return jsonb_build_object('user',member_data,'orders',receipts,'sales',incoming,
   'items',coalesce((select jsonb_agg((to_jsonb(l)-'owner'-'hold'-'removed'-'created_at')||
     jsonb_build_object('guide',l.owner is null,'mine',coalesce(l.owner=me,false),'locked',l.hold is not null) order by l.created_at desc,l.id)
-    from campuscart.listings l where not l.removed and (not l.hidden or l.owner=me)),'[]'),
+    from campuscart.listings l where not l.removed and (not l.hidden or l.owner=me or staff_member)),'[]'),
   'saved',coalesce((select jsonb_agg(s.listing) from campuscart.saved s where s.member=me),'[]'),
   'cart',coalesce((select jsonb_agg(c.listing) from campuscart.cart c where c.member=me),'[]'),
   'requests',coalesce((select jsonb_agg(jsonb_build_object('id',w.id,'name',w.name,'campus',w.campus,'seller',m.name,'mine',coalesce(w.member=me,false)) order by w.created_at desc)
@@ -264,6 +264,13 @@ begin
  end if;
 end $$;
 
+create table campuscart.admin_invites (
+  digest bytea primary key, expires_at timestamptz not null
+);
+alter table campuscart.admin_invites enable row level security;
+revoke all on table campuscart.admin_invites from public,anon,authenticated;
+create policy no_direct_client_access on campuscart.admin_invites as restrictive for all to anon,authenticated using(false) with check(false);
+
 create function campuscart.act(op text,p jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare me campuscart.members; item campuscart.listings; rid text:=p->>'id'; report campuscart.reports;
@@ -271,6 +278,16 @@ begin
  select * into me from campuscart.members where id=auth.uid() for update;
  if not found then raise exception 'Sign in to continue.' using errcode='42501'; end if;
  case op
+ when 'activate_admin' then
+  if me.quick then raise exception 'Sign in with a regular account.' using errcode='42501'; end if;
+  delete from campuscart.admin_invites where digest=sha256(convert_to(p->>'code','UTF8')) and expires_at>now();
+  if not found then raise exception 'This activation code is invalid or has expired.' using errcode='42501'; end if;
+  update campuscart.members set staff=true where id=me.id;
+ when 'admin_remove' then
+  if not me.staff then raise exception 'Administrator access required.' using errcode='42501'; end if;
+  update campuscart.listings set removed=true,revision=revision+1 where id=rid and not removed and hold is null;
+  if not found then raise exception 'This item is no longer available or has an active pickup.'; end if;
+  delete from campuscart.photos where listing_id=rid;
  when 'sell' then return campuscart.put_listing(me,p);
  when 'checkout' then return campuscart.checkout(me,p);
  when 'note','cancel','accept','complete' then perform campuscart.pickup(me,op,p);

@@ -205,8 +205,8 @@ function orderView(o) {
 }
 function accountPage() {
   const user=model.user;
-  return panel('<h2>'+escaped(user.name)+'</h2><p>'+(user.quick?'Quick access in this tab':'CampusCart member')+'</p><div class="account-menu">'+link('sell','Sell an item')+button('retry','Refresh pickups')+button('logout','Log out')+(user.staff?button('moderation','Review reports'):'')+'</div>')+
-    (user.staff?'<div id="staffQueue"></div>':'')+
+  return panel('<h2>'+escaped(user.name)+'</h2><p>'+(user.quick?'Quick access in this tab':'CampusCart member')+'</p><div class="account-menu">'+link('sell','Sell an item')+button('retry','Refresh pickups')+button('logout','Log out')+(user.staff?button('moderation','Admin panel'):'')+'</div>')+
+    (user.staff?'<div id="staffQueue"></div>':user.quick?'':panel('<details><summary>Activate admin access</summary>'+form('activate_admin',input('code','Private activation code','','required type="password" maxlength="100" autocomplete="off"'),'Activate access')+'</details>'))+
     '<h2>My listings</h2>'+(owned().length?owned().map(p=>'<div class="row"><div><strong>'+escaped(p.name)+'</strong><p>'+escaped(p.status)+(p.hidden?' · Hidden from the marketplace':'')+'</p></div><div class="buttons">'+(p.locked?'<a href="#incoming">View pickup</a>':link('sell','Edit',p.id)+button('delete','Delete listing',p.id))+'</div></div>').join(''):empty('No listings yet','Publish an item to make it visible to other students.'))+
     '<h2 id="incoming">Incoming pickups</h2>'+(model.sales.length?model.sales.map(l=>panel(lineView(l,true))).join(''):empty('No incoming requests','Your buyers’ pickup requests will appear here.'))+
     '<h2>My pickup history</h2>'+(model.orders.length?model.orders.map(orderView).join(''):empty('No pickup requests yet','Your reservations and seller messages will appear here.'));
@@ -315,14 +315,16 @@ async function selectedPhoto(file) {
 async function reviewQueue() {
   const list=await rpc('cc_review_queue'),el=document.querySelector('#staffQueue');
   if(!el)return;
-  el.innerHTML='<h2>Reported listings</h2>'+(list.length?list.map(r=>panel('<h3>'+escaped(r.name)+'</h3><p>'+escaped(r.reason)+' · '+escaped(r.status)+'</p>'+(r.status==='Pending'?'<div class="buttons">'+button('dismiss','Dismiss report',r.id)+button('hide','Hide listing',r.id)+'</div>':''))).join(''):empty('No reports to review'));
+  el.innerHTML='<h2>Manage products</h2>'+link('sell','Add product')+model.items.map(p=>'<div class="row"><div><strong>'+escaped(p.name)+'</strong><p>'+escaped(p.guide?'Buying guide':p.seller)+' · '+escaped(p.hidden?'Hidden':p.status)+'</p></div>'+(p.locked?'<small>Active pickup</small>':button('admin_remove','Remove product',p.id))+'</div>').join('')+'<h2>Reported listings</h2>'+(list.length?list.map(r=>panel('<h3>'+escaped(r.name)+'</h3><p>'+escaped(r.reason)+' · '+escaped(r.status)+'</p>'+(r.status==='Pending'?'<div class="buttons">'+button('dismiss','Dismiss report',r.id)+button('hide','Hide listing',r.id)+'</div>':''))).join(''):empty('No reports to review'));
 }
 const actionMessages={
+  admin_remove:'Product removed.',
   save:'Listing saved.',unsave:'Listing removed from saved items.',add:'Added to your cart.',remove:'Item removed from cart.',
   delete:'Listing deleted.',resolve:'Wanted request closed.',hide:'Listing hidden.',dismiss:'Report dismissed.',
   accept:'Pickup accepted.',complete:'Item marked as collected.',cancel:'Pickup cancelled.'
 };
 const confirmations={
+  admin_remove:['Remove this product?','It will disappear from CampusCart.','Remove product'],
   delete:['Delete this listing?','It will be removed from the marketplace.','Delete listing'],
   resolve:['Close this wanted request?','It will be removed from the wanted board.','Close request'],
   hide:['Hide this listing?','Students will no longer see it in the marketplace.','Hide listing'],
@@ -344,13 +346,13 @@ async function act(control) {
     const {error}=await cloud.auth.signOut({scope:'local'});if(error)throw error;
     Feedback.go('index.html','You are logged out.');return;
   }
-  if(action==='moderation'){await reviewQueue();Feedback.notice('Report queue loaded.','info');return;}
+  if(action==='moderation'){await reviewQueue();Feedback.notice('Admin panel opened.','info');return;}
   if(!actionMessages[action])return;
   if(confirmations[action] && !await Feedback.confirm(...confirmations[action]))return;
   const payload={id:key};
   if(control.dataset.order)payload.order=control.dataset.order;
   await change(action,payload);await refresh();
-  if(action==='hide'||action==='dismiss')await reviewQueue();
+  if(['admin_remove','hide','dismiss'].includes(action))await reviewQueue();
   Feedback.notice(actionMessages[action]);
 }
 
@@ -358,6 +360,9 @@ async function submitForm(box) {
   const type=box.dataset.form,values=new FormData(box);
   const str=k=>String(values.get(k)||'').trim();
   if(['register','login','quick'].includes(type)){await authenticate(type,values);return;}
+  if(type==='activate_admin'){
+    await change('activate_admin',{code:str('code')});await refresh();await reviewQueue();Feedback.notice('Admin access activated.');return;
+  }
   if(type==='legacy'){
     const old=legacyRecords(),person=old?.users.find(p=>p.student===str('student').toLowerCase());
     if(!person?.hash||person.hash!==await digest(person.salt+String(values.get('password'))))throw Error('Those credentials do not match an earlier profile on this device.');
