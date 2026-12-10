@@ -8,7 +8,7 @@ Iqra University student marketplace. Built by Rayyan Khan, Umar Afaq and Muhamma
 
 Students can publish a listing with a photo, filter by campus, course or semester, save items and post wanted requests. Checkout reserves each listing for one buyer. Buyers and sellers can message in the pickup, confirm collection or cancel. Payment takes place at pickup. Buying guides are separate from student inventory.
 
-Regular accounts use a CampusCart username and password on any device. Quick access lasts for the browser tab. The optional student-card preview is processed on the device. Only an explicitly assigned moderator can see the report queue or act on reports. The admin panel also lets an administrator publish and remove products. A regular account can activate this role with a private, single-use invitation.
+Regular accounts use a CampusCart username and password on any device. Quick access lasts for the browser tab. The optional student-card preview is processed on the device. Only an explicitly assigned moderator can see the report queue or act on reports. The admin panel also lets an administrator publish, edit, deactivate and remove products. Staff roles are managed in the private database. Sellers manage their own listings from My listings.
 
 ## Implementation
 

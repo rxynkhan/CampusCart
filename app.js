@@ -105,7 +105,7 @@ function coverListings() {
 function guideView(p) {
   const matches=model.items.filter(x=>!x.guide&&!x.hidden&&x.category===p.category&&x.status==='Available');
   const want='wanted.html?item='+encodeURIComponent(p.name);
-  return '<div class="detail">'+photoTag(p)+'<section><small>'+escaped(p.category)+' / BUYING GUIDE</small><h2>'+escaped(p.name)+'</h2><p>'+escaped(guides[p.id])+'</p><div class="buttons"><a class="btn" href="'+want+'">Post a wanted request</a><a href="products.html?category='+encodeURIComponent(p.category)+'">Browse '+escaped(p.category.toLowerCase())+'</a></div></section></div><h2>Available from students</h2>'+(matches.length?grid(matches):empty('No current listings in this category','Post a wanted request to let other students know what you need.'));
+  return '<div class="detail">'+photoTag(p)+'<section><small>'+escaped(p.category)+' / BUYING GUIDE</small><h2>'+escaped(p.name)+'</h2><p>'+escaped(p.description)+'</p><p>Reference price · '+cash(p.price)+'</p><p>'+escaped(guides[p.id])+'</p><div class="buttons"><a class="btn" href="'+want+'">Post a wanted request</a><a href="products.html?category='+encodeURIComponent(p.category)+'">Browse '+escaped(p.category.toLowerCase())+'</a></div></section></div><h2>Available from students</h2>'+(matches.length?grid(matches):empty('No current listings in this category','Post a wanted request to let other students know what you need.'));
 }
 function card(p) {
   const saved=model.saved.includes(p.id);
@@ -143,7 +143,7 @@ function authPage() {
 
 function listingPage() {
   const p=itemById(id);
-  if(!p||p.hidden)return empty('Listing unavailable','It may have been removed.',link('products','Browse listings'));
+  if(!p||(p.hidden&&!p.mine&&!model.user?.staff))return empty('Listing unavailable','It may have been removed.',link('products','Browse listings'));
   if(p.guide)return guideView(p);
   const saved=model.saved.includes(id), inCart=model.cart.includes(id);
   const actions=p.mine?(p.locked?link('account','Manage pickup'):link('sell','Edit listing',id)):
@@ -155,12 +155,12 @@ function listingPage() {
     (p.mine?'':panel('<details><summary>Report this listing</summary>'+form('report',select('reason','Reason',reportReasons),'Send report')+'</details>'));
 }
 function sellPage() {
-  const p=id?owned().find(x=>x.id===id):{};
+  const p=id?model.items.find(x=>x.id===id&&(x.mine||model.user.staff)):{};
   if(!p||p.locked)return empty('Listing cannot be edited','Open your account to review the current pickup.',link('account','My account'));
   const fields=input('name','Item name',p.name)+'<label>Description<textarea name="description" required maxlength="350">'+escaped(p.description)+'</textarea></label>'+
     input('price','Price (PKR)',p.price,'type="number" min="1" max="1000000" step="1" required')+select('category','Category',categories,p.category)+
     select('condition','Condition',conditions,p.condition)+select('campus','Campus',campuses,p.campus)+select('course','Course',courses,p.course)+
-    select('semester','Semester',semesters,p.semester)+select('pickup','Pickup point',pickups,p.pickup)+select('status','Availability',['Available','Reserved','Sold'],p.status)+
+    select('semester','Semester',semesters,p.semester)+select('pickup','Pickup point',pickups,p.pickup)+select('status','Availability',['Available','Reserved','Sold','Inactive'],p.status)+'<small>Choose Inactive to take the item off the marketplace. Choose Available to list it again.</small>'+
     '<label>Item photograph<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><small>Use a photo of your item. A category photograph is used if you leave this blank.</small><img class="photo-preview" alt="Selected item photograph" hidden>';
   return panel(form('sell',fields,id?'Save changes':'Publish listing','data-revision="'+(p.revision||0)+'"'));
 }
@@ -206,7 +206,7 @@ function orderView(o) {
 function accountPage() {
   const user=model.user;
   return panel('<h2>'+escaped(user.name)+'</h2><p>'+(user.quick?'Quick access in this tab':'CampusCart member')+'</p><div class="account-menu">'+link('sell','Sell an item')+button('retry','Refresh pickups')+button('logout','Log out')+(user.staff?button('moderation','Admin panel'):'')+'</div>')+
-    (user.staff?'<div id="staffQueue"></div>':user.quick?'':panel('<details><summary>Activate admin access</summary>'+form('activate_admin',input('code','Private activation code','','required type="password" maxlength="100" autocomplete="off"'),'Activate access')+'</details>'))+
+    (user.staff?'<div id="staffQueue"></div>':'')+
     '<h2>My listings</h2>'+(owned().length?owned().map(p=>'<div class="row"><div><strong>'+escaped(p.name)+'</strong><p>'+escaped(p.status)+(p.hidden?' · Hidden from the marketplace':'')+'</p></div><div class="buttons">'+(p.locked?'<a href="#incoming">View pickup</a>':link('sell','Edit',p.id)+button('delete','Delete listing',p.id))+'</div></div>').join(''):empty('No listings yet','Publish an item to make it visible to other students.'))+
     '<h2 id="incoming">Incoming pickups</h2>'+(model.sales.length?model.sales.map(l=>panel(lineView(l,true))).join(''):empty('No incoming requests','Your buyers’ pickup requests will appear here.'))+
     '<h2>My pickup history</h2>'+(model.orders.length?model.orders.map(orderView).join(''):empty('No pickup requests yet','Your reservations and seller messages will appear here.'));
@@ -315,7 +315,7 @@ async function selectedPhoto(file) {
 async function reviewQueue() {
   const list=await rpc('cc_review_queue'),el=document.querySelector('#staffQueue');
   if(!el)return;
-  el.innerHTML='<h2>Manage products</h2>'+link('sell','Add product')+model.items.map(p=>'<div class="row"><div><strong>'+escaped(p.name)+'</strong><p>'+escaped(p.guide?'Buying guide':p.seller)+' · '+escaped(p.hidden?'Hidden':p.status)+'</p></div>'+(p.locked?'<small>Active pickup</small>':button('admin_remove','Remove product',p.id))+'</div>').join('')+'<h2>Reported listings</h2>'+(list.length?list.map(r=>panel('<h3>'+escaped(r.name)+'</h3><p>'+escaped(r.reason)+' · '+escaped(r.status)+'</p>'+(r.status==='Pending'?'<div class="buttons">'+button('dismiss','Dismiss report',r.id)+button('hide','Hide listing',r.id)+'</div>':''))).join(''):empty('No reports to review'));
+  el.innerHTML='<h2>Manage products</h2>'+link('sell','Add product')+model.items.map(p=>'<div class="row"><div><strong>'+escaped(p.name)+'</strong><p>'+escaped(p.guide?'Buying guide':p.seller)+' · '+escaped(p.status==='Inactive'?'Inactive':p.hidden?'Hidden':p.status)+'</p></div>'+(p.locked?'<small>Active pickup</small>':'<div class="buttons">'+link('sell','Edit product',p.id)+button('admin_remove','Remove product',p.id)+'</div>')+'</div>').join('')+'<h2>Reported listings</h2>'+(list.length?list.map(r=>panel('<h3>'+escaped(r.name)+'</h3><p>'+escaped(r.reason)+' · '+escaped(r.status)+'</p>'+(r.status==='Pending'?'<div class="buttons">'+button('dismiss','Dismiss report',r.id)+button('hide','Hide listing',r.id)+'</div>':''))).join(''):empty('No reports to review'));
 }
 const actionMessages={
   admin_remove:'Product removed.',
@@ -360,9 +360,6 @@ async function submitForm(box) {
   const type=box.dataset.form,values=new FormData(box);
   const str=k=>String(values.get(k)||'').trim();
   if(['register','login','quick'].includes(type)){await authenticate(type,values);return;}
-  if(type==='activate_admin'){
-    await change('activate_admin',{code:str('code')});await refresh();await reviewQueue();Feedback.notice('Admin access activated.');return;
-  }
   if(type==='legacy'){
     const old=legacyRecords(),person=old?.users.find(p=>p.student===str('student').toLowerCase());
     if(!person?.hash||person.hash!==await digest(person.salt+String(values.get('password'))))throw Error('Those credentials do not match an earlier profile on this device.');
@@ -375,7 +372,7 @@ async function submitForm(box) {
     if(id){data.id=id;data.revision=Number(box.dataset.revision);}
     const preview=await selectedPhoto(values.get('photo'));if(preview)data.photo=preview;
     const result=await change('sell',data);
-    Feedback.go(href('listing',result.id),id?'Listing updated.':'Your listing is live.');return;
+    Feedback.go(href('listing',result.id),id?'Listing updated.':data.status==='Inactive'?'Inactive listing saved.':'Your listing is live.');return;
   }
   if(type==='checkout'){
     const review={},items=model.cart.slice().sort().map(itemById);

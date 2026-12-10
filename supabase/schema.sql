@@ -45,7 +45,7 @@ create table campuscart.listings (
   semester int not null check(semester between 1 and 8),
   pickup text not null check(pickup in ('Library entrance','Student centre','Main gate','Lab reception')),
   price int not null check(price between 1 and 1000000),
-  status text not null default 'Available' check(status in ('Available','Reserved','Sold')),
+  status text not null default 'Available' check(status in ('Available','Reserved','Sold','Inactive')),
   image text not null check(image='photo' or image ~ '^assets/item-[0-5][.]webp$'),
   hidden boolean not null default false, removed boolean not null default false,
   hold uuid, revision integer not null default 1,
@@ -142,8 +142,8 @@ begin
  end if;
  return jsonb_build_object('user',member_data,'orders',receipts,'sales',incoming,
   'items',coalesce((select jsonb_agg((to_jsonb(l)-'owner'-'hold'-'removed'-'created_at')||
-    jsonb_build_object('guide',l.owner is null,'mine',coalesce(l.owner=me,false),'locked',l.hold is not null) order by l.created_at desc,l.id)
-    from campuscart.listings l where not l.removed and (not l.hidden or l.owner=me or staff_member)),'[]'),
+    jsonb_build_object('hidden',l.hidden or l.status='Inactive','guide',l.owner is null,'mine',coalesce(l.owner=me,false),'locked',l.hold is not null) order by l.created_at desc,l.id)
+    from campuscart.listings l where not l.removed and ((not l.hidden and l.status<>'Inactive') or l.owner=me or staff_member)),'[]'),
   'saved',coalesce((select jsonb_agg(s.listing) from campuscart.saved s where s.member=me),'[]'),
   'cart',coalesce((select jsonb_agg(c.listing) from campuscart.cart c where c.member=me),'[]'),
   'requests',coalesce((select jsonb_agg(jsonb_build_object('id',w.id,'name',w.name,'campus',w.campus,'seller',m.name,'mine',coalesce(w.member=me,false)) order by w.created_at desc)
@@ -154,7 +154,7 @@ as $$ select campuscart.state(); $$;
 
 create function campuscart.photo(p_id text) returns text language sql stable security definer set search_path='' as $$
  select p.content from campuscart.photos p join campuscart.listings l on l.id=p.listing_id
- where l.id=p_id and not l.removed and (not l.hidden or l.owner=(select auth.uid()));
+ where l.id=p_id and not l.removed and ((not l.hidden and l.status<>'Inactive') or l.owner=(select auth.uid()) or exists(select 1 from campuscart.members m where m.id=auth.uid() and m.staff));
 $$;
 create function public.cc_photo(p_id text) returns text language sql stable security invoker set search_path=''
 as $$ select campuscart.photo(p_id); $$;
@@ -191,7 +191,7 @@ declare item campuscart.listings; item_id text:=coalesce(nullif(p->>'id',''),gen
 begin
  if editing then
   select * into item from campuscart.listings where id=item_id for update;
-  if not found or item.owner is distinct from me.id or item.removed then raise exception 'You cannot edit this listing.'; end if;
+  if not found or (item.owner is distinct from me.id and not me.staff) or item.removed then raise exception 'You cannot edit this listing.'; end if;
   if item.hold is not null then raise exception 'Resolve the outstanding pickup before editing this listing.'; end if;
   if item.revision is distinct from (p->>'revision')::int then raise exception 'The listing changed. Reload before editing.'; end if;
  elsif (select count(*) from campuscart.listings where owner=me.id and not removed)>=60 then
@@ -202,11 +202,11 @@ begin
  insert into campuscart.listings as l(id,owner,seller,name,description,category,condition,campus,course,semester,pickup,price,status,image)
  values(item_id,me.id,me.name,trim(p->>'name'),trim(p->>'description'),p->>'category',p->>'condition',p->>'campus',p->>'course',
  (p->>'semester')::int,p->>'pickup',(p->>'price')::int,p->>'status',
- case when picture is not null or item.image='photo' then 'photo' else fallback end)
+ case when picture is not null or item.image='photo' then 'photo' when item.category=p->>'category' then item.image else fallback end)
  on conflict(id) do update set name=excluded.name, description=excluded.description, category=excluded.category,
  condition=excluded.condition, campus=excluded.campus, course=excluded.course, semester=excluded.semester, pickup=excluded.pickup,
  price=excluded.price, status=excluded.status, image=excluded.image, revision=l.revision+1
- where l.owner=me.id and editing;
+ where editing and (l.owner=me.id or me.staff);
  if not found then raise exception 'This listing could not be saved.'; end if;
  if picture is not null then
   insert into campuscart.photos values(item_id,picture) on conflict(listing_id) do update set content=excluded.content;
@@ -264,13 +264,6 @@ begin
  end if;
 end $$;
 
-create table campuscart.admin_invites (
-  digest bytea primary key, expires_at timestamptz not null
-);
-alter table campuscart.admin_invites enable row level security;
-revoke all on table campuscart.admin_invites from public,anon,authenticated;
-create policy no_direct_client_access on campuscart.admin_invites as restrictive for all to anon,authenticated using(false) with check(false);
-
 create function campuscart.act(op text,p jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare me campuscart.members; item campuscart.listings; rid text:=p->>'id'; report campuscart.reports;
@@ -278,11 +271,6 @@ begin
  select * into me from campuscart.members where id=auth.uid() for update;
  if not found then raise exception 'Sign in to continue.' using errcode='42501'; end if;
  case op
- when 'activate_admin' then
-  if me.quick then raise exception 'Sign in with a regular account.' using errcode='42501'; end if;
-  delete from campuscart.admin_invites where digest=sha256(convert_to(p->>'code','UTF8')) and expires_at>now();
-  if not found then raise exception 'This activation code is invalid or has expired.' using errcode='42501'; end if;
-  update campuscart.members set staff=true where id=me.id;
  when 'admin_remove' then
   if not me.staff then raise exception 'Administrator access required.' using errcode='42501'; end if;
   update campuscart.listings set removed=true,revision=revision+1 where id=rid and not removed and hold is null;
@@ -292,7 +280,7 @@ begin
  when 'checkout' then return campuscart.checkout(me,p);
  when 'note','cancel','accept','complete' then perform campuscart.pickup(me,op,p);
  when 'save','add' then
-  select * into item from campuscart.listings where id=rid and not removed and not hidden for share;
+  select * into item from campuscart.listings where id=rid and not removed and not hidden and status<>'Inactive' for share;
   if not found then raise exception 'This listing is no longer available.'; end if;
   if op='add' then
    if item.owner is null then raise exception 'This is a buying guide. Choose a student listing to arrange a pickup.'; end if;
@@ -312,7 +300,7 @@ begin
   delete from campuscart.wanted where id=rid::uuid and member=me.id;
   if not found then raise exception 'You can only close your own open request.'; end if;
  when 'report' then
-  if not exists(select 1 from campuscart.listings where id=rid and not hidden and not removed and owner is not null and owner is distinct from me.id) then raise exception 'This listing cannot be reported.'; end if;
+  if not exists(select 1 from campuscart.listings where id=rid and not hidden and status<>'Inactive' and not removed and owner is not null and owner is distinct from me.id) then raise exception 'This listing cannot be reported.'; end if;
   insert into campuscart.reports(member,listing,reason) values(me.id,rid,p->>'reason') on conflict do nothing;
   if not found then raise exception 'You already have an open report for this listing.'; end if;
  when 'dismiss','hide' then
