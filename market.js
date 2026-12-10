@@ -50,14 +50,33 @@ const Market = (() => {
   }
   document.addEventListener('input',e=>{if(e.target.type==='password' && e.target.form)updateStrength(e.target.form);});
 
+  function questionOptions(selected,excluded) {
+    const choices=Object.entries(questionNames)
+      .filter(([key])=>key!==excluded)
+      .map(([key,label])=>'<option value="'+key+'"'+(key===selected?' selected':'')+'>'+escaped(label)+'</option>');
+    return '<option value="">Choose a question</option>'+choices.join('');
+  }
   function questionFields(info={},recovering=false) {
-    function field(n){
-      const labels=Object.entries(questionNames).map(([key,label])=>'<option value="'+key+'"'+(key===info['q'+n]?' selected':'')+'>'+escaped(label)+'</option>').join('');
-      return '<label>Security question '+n+'<select name="q'+n+'" required><option value="">Choose a question</option>'+labels+'</select></label>'+
+    function field(n,selected='',excluded=''){
+      return '<label>Security question '+n+'<select name="q'+n+'" data-initial="'+escaped(selected)+'" required>'+questionOptions(selected,excluded)+'</select></label>'+
         input('a'+n,'Answer '+n,'','type="password" minlength="3" maxlength="120" required autocomplete="off"');
     }
-    return '<fieldset class="question-set"><legend>Security questions</legend><p>'+(recovering?'Choose the same two questions you set up. You can enter them in either order.':'Choose two different questions. Use private answers you can remember. Each answer needs at least 3 characters.')+'</p>'+field(1)+field(2)+'</fieldset>';
+    return '<fieldset class="question-set"><legend>Security questions</legend><p>'+(recovering?'Choose the same two questions you set up. You can enter them in either order.':'Choose two different questions. Use private answers you can remember. Each answer needs at least 3 characters.')+'</p>'+field(1,info.q1,info.q2)+field(2,info.q2,info.q1)+'</fieldset>';
   }
+  document.addEventListener('change',event=>{
+    const select=event.target;
+    if(!select.matches('.question-set select'))return;
+    const pair=select.closest('fieldset').elements;
+    const other=select===pair.q1?pair.q2:pair.q1;
+    other.innerHTML=questionOptions(other.value,select.value);
+  });
+  document.addEventListener('reset',event=>{
+    const group=event.target.querySelector('.question-set');
+    if(!group)return;
+    const {q1,q2}=group.elements;
+    q1.innerHTML=questionOptions(q1.dataset.initial,q2.dataset.initial);
+    q2.innerHTML=questionOptions(q2.dataset.initial,q1.dataset.initial);
+  });
   function readQuestions(values){
     const result=Object.fromEntries(['q1','q2','a1','a2'].map(k=>[k,raw(values,k)]));
     if(!questionNames[result.q1]||!questionNames[result.q2]||result.q1===result.q2)throw Error('Choose two different security questions.');
