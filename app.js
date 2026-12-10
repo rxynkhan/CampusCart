@@ -32,6 +32,21 @@ const detailsAttrs = line => 'data-order="'+escaped(line.order)+'"';
 const owned = () => model.items.filter(p=>p.mine);
 const isOpen = line => ['Requested','Accepted'].includes(line.status);
 const when = iso => new Intl.DateTimeFormat('en-GB',{dateStyle:'medium'}).format(new Date(iso));
+const passwordRequirements = 'at least 8 characters, including an uppercase letter, a lowercase letter, and a number.';
+const passwordGuide = 'Use '+passwordRequirements;
+
+function passwordField(key, label, creating, hintId) {
+  const hint = creating ? passwordGuide : 'Enter your existing password. New passwords need '+passwordRequirements;
+  const purpose = creating ? 'new-password' : 'current-password';
+  return '<div>'+input(key,label,'','required type="password" autocomplete="'+purpose+'" aria-describedby="'+hintId+'"')+
+    '<small id="'+hintId+'">'+hint+'</small></div>';
+}
+
+function validateNewPassword(password) {
+  if (Array.from(password).length < 8 || !/\p{Lu}/u.test(password) ||
+      !/\p{Ll}/u.test(password) || !/\p{Nd}/u.test(password)) throw Error(passwordGuide);
+  if (new TextEncoder().encode(password).length > 72) throw Error('This password exceeds the 72-byte limit. Choose a shorter password.');
+}
 
 function humanError(error) {
   const msg = String(error?.message || error || '');
@@ -135,7 +150,7 @@ function authPage() {
   const alt='<a href="'+(register?'login':'register')+'.html'+next+'">'+(register?'Already registered? Log in':'Create an account')+'</a>';
   const fields=(register?input('name','Display name','','required maxlength="60" autocomplete="nickname"'):'')+
     input('student','CampusCart username or student ID','','required minlength="3" maxlength="40" pattern="[A-Za-z0-9_.\\-]{3,40}" autocomplete="username" autocapitalize="none"')+
-    input('password','CampusCart password','','required type="password" minlength="8" maxlength="72" autocomplete="'+(register?'new-password':'current-password')+'"')+
+    passwordField('password','CampusCart password',register,'password-hint')+
     (register?'<details><summary>Preview a student card (optional)</summary><label>Local image preview<input type="file" name="card" accept="image/jpeg,image/png,image/webp"></label><p class="note">This preview stays on your device. CampusCart does not verify university enrollment.</p><img class="photo-preview" alt="Your local card preview" hidden></details>':'');
   return '<div class="auth-pair">'+panel('<h2>'+(register?'Join CampusCart':'Welcome back')+'</h2><p>'+(register?'Choose a CampusCart-only password. Your display name appears on your listings.':'Sign in to see your listings and pickups on any device.')+'</p>'+form(page,fields,register?'Create account':'Log in')+'<p>'+alt+'</p>')+
     '<section class="panel quick-panel"><h2>Quick access</h2><p>Use your name for this tab. Create a regular account for access from another device.</p>'+form('quick',input('name','Your name','','required maxlength="60" autocomplete="nickname"'),'Continue')+'</section></div>';
@@ -205,8 +220,11 @@ function orderView(o) {
 }
 function accountPage() {
   const user=model.user;
+  const passwordSettings=user.quick?'':panel('<details><summary>Change password</summary>'+
+    form('change-password',input('current','Current password','','required type="password" autocomplete="current-password"')+
+      passwordField('newPassword','New password',true,'new-password-hint'),'Save new password')+'</details>');
   return panel('<h2>'+escaped(user.name)+'</h2><p>'+(user.quick?'Quick access in this tab':'CampusCart member')+'</p><div class="account-menu">'+link('sell','Sell an item')+button('retry','Refresh pickups')+button('logout','Log out')+(user.staff?button('moderation','Admin panel'):'')+'</div>')+
-    (user.staff?'<div id="staffQueue"></div>':'')+
+    (user.staff?'<div id="staffQueue"></div>':'')+passwordSettings+
     '<h2>My listings</h2>'+(owned().length?owned().map(p=>'<div class="row"><div><strong>'+escaped(p.name)+'</strong><p>'+escaped(p.status)+(p.hidden?' · Hidden from the marketplace':'')+'</p></div><div class="buttons">'+(p.locked?'<a href="#incoming">View pickup</a>':link('sell','Edit',p.id)+button('delete','Delete listing',p.id))+'</div></div>').join(''):empty('No listings yet','Publish an item to make it visible to other students.'))+
     '<h2 id="incoming">Incoming pickups</h2>'+(model.sales.length?model.sales.map(l=>panel(lineView(l,true))).join(''):empty('No incoming requests','Your buyers’ pickup requests will appear here.'))+
     '<h2>My pickup history</h2>'+(model.orders.length?model.orders.map(orderView).join(''):empty('No pickup requests yet','Your reservations and seller messages will appear here.'));
@@ -277,9 +295,10 @@ function exportLegacy(data,person) {
 async function authenticate(type,values) {
   const quick=type==='quick';
   const handle=quick?'guest-'+crypto.randomUUID().replaceAll('-',''):String(values.get('student')).trim().toLowerCase();
-  const password=quick?crypto.randomUUID()+crypto.randomUUID().slice(0,8):String(values.get('password'));
+  const password=quick?crypto.randomUUID()+'Aa7':String(values.get('password'));
   if(!/^[a-z0-9][a-z0-9_.-]{2,39}$/.test(handle))throw Error('Start your username with a letter or number. Use 3 to 40 characters.');
   if(type!=='login'){
+    validateNewPassword(password);
     const name=String(values.get('name')||'').trim();
     if(!name)throw Error('Enter the name you want other students to see.');
     const response=await fetch(PROJECT_URL+'/functions/v1/campuscart-access',{method:'POST',
@@ -366,6 +385,23 @@ async function submitForm(box) {
     exportLegacy(old,person);return;
   }
   if(!gate())return;
+  if(type==='change-password'){
+    const current=String(values.get('current')), replacement=String(values.get('newPassword'));
+    validateNewPassword(replacement);
+    if(current===replacement)throw Error('Choose a password different from your current password.');
+    const identity=await cloud.auth.getUser();
+    if(identity.error)throw identity.error;
+    const user=identity.data.user;
+    if(!user?.email||user.id!==model.user.id||model.user.quick)throw Error('Log in to your regular CampusCart account.');
+    const verified=await cloud.auth.signInWithPassword({email:user.email,password:current});
+    if(verified.error){
+      if(verified.error.code==='invalid_credentials')throw Error('Your current password is incorrect.');
+      throw verified.error;
+    }
+    const {error}=await cloud.auth.updateUser({password:replacement,current_password:current});
+    if(error)throw error;
+    box.reset();box.closest('details').open=false;Feedback.notice('Your password has been changed.');return;
+  }
   if(type==='sell'){
     const data=Object.fromEntries(['name','description','category','condition','campus','course','pickup','status'].map(k=>[k,str(k)]));
     data.price=Number(str('price'));data.semester=Number(str('semester'));

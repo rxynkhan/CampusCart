@@ -31,9 +31,18 @@ Deno.serve(async (req: Request) => {
     const name=String(input.name || "").trim();
     const password=typeof input.password==="string"?input.password:"";
     const quick=input.quick===true;
-    if (!/^[a-z0-9][a-z0-9_.-]{2,39}$/.test(handle) || !name || name.length>60 || password.length<8 ||
-       new TextEncoder().encode(password).length>72 || (quick && !/^guest-[0-9a-f]{32}$/.test(handle))) {
-      return reply(400,{error:"Choose a 3–40 character username, a display name and an 8–72 byte password."});
+    if (!/^[a-z0-9][a-z0-9_.-]{2,39}$/.test(handle) || !name || name.length>60 ||
+        (quick && !/^guest-[0-9a-f]{32}$/.test(handle))) {
+      return reply(400,{error:"Choose a 3–40 character username and a display name of up to 60 characters."});
+    }
+    // Cached versions of Quick access generate a UUID followed by eight hex digits.
+    const oldGuestKey=quick && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{20}$/.test(password);
+    if (!oldGuestKey && (Array.from(password).length<8 || !/\p{Lu}/u.test(password) ||
+        !/\p{Ll}/u.test(password) || !/\p{Nd}/u.test(password))) {
+      return reply(400,{error:"Use at least 8 characters, including an uppercase letter, a lowercase letter, and a number."});
+    }
+    if (new TextEncoder().encode(password).length>72) {
+      return reply(400,{error:"This password exceeds the 72-byte limit. Choose a shorter password."});
     }
     const adminHeaders:Record<string,string>={"apikey":serverKey,"Content-Type":"application/json"};
     if(!serverKey.startsWith("sb_secret_"))adminHeaders.Authorization="Bearer "+serverKey;
@@ -49,7 +58,10 @@ Deno.serve(async (req: Request) => {
     })});
     if(!created.ok){
       const result=await created.json().catch(()=>({}));
-      if(created.status===422 || result.code==="email_exists")return reply(409,{error:"That username is unavailable. Log in or choose another."});
+      const code=result.code || result.error_code;
+      if(code==="weak_password")return reply(400,{error:"Choose a different password with at least 8 characters, including an uppercase letter, a lowercase letter, and a number."});
+      if(code==="email_exists" || code==="user_already_exists" || (created.status===422 && /already.*(?:registered|exist)/i.test(result.msg || result.message || "")))
+        return reply(409,{error:"That username is unavailable. Log in or choose another."});
       return reply(503,{error:"The account could not be created. Please try again."});
     }
     return reply(201,{created:true});

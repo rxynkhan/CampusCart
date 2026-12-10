@@ -11,6 +11,7 @@ create table campuscart.members (
   staff boolean not null default false,
   quick boolean not null default false
 );
+create unique index members_single_admin_idx on campuscart.members(staff) where staff;
 create function campuscart.new_member() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
