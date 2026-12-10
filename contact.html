@@ -3,20 +3,24 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#171425">
     <title>Contact &amp; pickup | CampusCart</title>
     <link rel="stylesheet" href="assets/site.css">
-    <script defer src="seed.js"></script>
+    <script defer src="assets/vendor/sweetalert2-11.26.26.min.js"></script>
+    <script defer src="feedback.js"></script>
+    <script defer src="assets/vendor/supabase-2.49.8.js"></script>
+    <script defer src="connection.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body data-page="contact">
     <a class="skip" href="#main">Skip to content</a>
     <header>
       <div class="bar">
-        <a class="brand" href="index.html">
-          <b aria-hidden="true">C</b> CampusCart<span>.</span>
+        <a class="brand" href="index.html" aria-label="CampusCart home">
+          <b aria-hidden="true">CC</b>
+          <span>CampusCart</span>
         </a>
         <nav aria-label="Main navigation">
-          <a href="index.html">Home</a>
           <a href="products.html">Marketplace</a>
           <a href="wanted.html">Wanted</a>
           <a href="wishlist.html">Saved</a>
@@ -24,7 +28,7 @@
         </nav>
         <div class="actions">
           <a id="userLink" href="login.html">Log in</a>
-          <a class="btn" href="sell.html">Sell an item</a>
+          <a class="header-cta" href="sell.html">Sell an item</a>
         </div>
       </div>
     </header>
@@ -33,20 +37,32 @@
       <h1>Contact &amp; pickup</h1>
       <section class="panel">
         <h2>Arrange a campus pickup</h2>
-        <p>Check the pickup point on the listing. Use a public meeting place such as the library entrance or student centre.</p>
+        <p>Open a student listing and check its campus and pickup point. Add it to your cart and request a pickup. Open the pickup in your account to send the seller a private message and agree on a time.</p>
       </section>
-    <section class="panel"><h2>The CampusCart team</h2><p>Rayyan Khan · Umar Afaq · Muhammad Sami</p></section>
-    <section class="panel"><h2>Photography</h2><p>Catalogue photographs illustrate the types of items students can list. Sellers can upload their own item photos.</p><p>Books, backpack and stationery photography from <a href="https://unsplash.com/">Unsplash</a>.</p><p>Calculator: <a href="https://commons.wikimedia.org/wiki/File:FX-77.JPG">Sergei Frolov, Soviet Calculators Collection</a> (public domain). Laboratory coat: <a href="https://commons.wikimedia.org/wiki/File:Laboratory_Coat.jpg">Ronggy</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The coat photo was resized and framed under the same license.</p></section>
+      <section class="panel">
+        <h2>Pay when you collect</h2>
+        <p>Check the item at a public campus meeting point. Use the cash or transfer option you agreed with the seller. If plans change, either person can cancel an open pickup from their account.</p>
+      </section>
+      <section class="panel">
+        <h2>The CampusCart team</h2>
+        <p>Rayyan Khan · Umar Afaq · Muhammad Sami</p>
+      </section>
+      <section class="panel">
+        <h2>Photography</h2>
+        <p>Catalogue photographs illustrate the types of items students can list. Sellers can upload their own item photos.</p>
+        <p>Books, backpack and stationery photography from <a href="https://unsplash.com/">Unsplash</a>.</p>
+        <p>Cover photograph from <a href="https://unsplash.com/photos/a-person-sitting-on-the-floor-in-a-library-dYsF-mEohDI">Unsplash</a>.</p>
+        <p>Calculator: <a href="https://commons.wikimedia.org/wiki/File:FX-77.JPG">Sergei Frolov, Soviet Calculators Collection</a> (public domain). Laboratory coat: <a href="https://commons.wikimedia.org/wiki/File:Laboratory_Coat.jpg">Ronggy</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The coat photo was resized and framed under the same license.</p>
+      </section>
     </main>
     <footer>
       <div>
-        <strong>CampusCart.</strong>
+        <strong>CampusCart</strong>
         <p>Iqra University student marketplace</p>
       </div>
       <nav aria-label="More pages">
         <a href="account.html">My listings &amp; orders</a>
         <a href="contact.html">Contact &amp; pickup</a>
-        <a href="admin.html">Listing moderation</a>
         <a href="course/index.html">Course edition</a>
       </nav>
     </footer>

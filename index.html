@@ -3,20 +3,24 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#171425">
     <title>Home | CampusCart</title>
     <link rel="stylesheet" href="assets/site.css">
-    <script defer src="seed.js"></script>
+    <script defer src="assets/vendor/sweetalert2-11.26.26.min.js"></script>
+    <script defer src="feedback.js"></script>
+    <script defer src="assets/vendor/supabase-2.49.8.js"></script>
+    <script defer src="connection.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body data-page="index">
     <a class="skip" href="#main">Skip to content</a>
     <header>
       <div class="bar">
-        <a class="brand" href="index.html">
-          <b aria-hidden="true">C</b> CampusCart<span>.</span>
+        <a class="brand" href="index.html" aria-label="CampusCart home">
+          <b aria-hidden="true">CC</b>
+          <span>CampusCart</span>
         </a>
         <nav aria-label="Main navigation">
-          <a href="index.html" aria-current="page">Home</a>
           <a href="products.html">Marketplace</a>
           <a href="wanted.html">Wanted</a>
           <a href="wishlist.html">Saved</a>
@@ -24,47 +28,55 @@
         </nav>
         <div class="actions">
           <a id="userLink" href="login.html">Log in</a>
-          <a class="btn" href="sell.html">Sell an item</a>
+          <a class="header-cta" href="sell.html">Sell an item</a>
         </div>
       </div>
     </header>
-    <main id="main">
-      <section class="hero">
-        <div>
-          <div class="eyebrow">
-            <i></i> IQRA UNIVERSITY MARKETPLACE</div>
-          <h1>Campus finds.<br>Second lives.</h1>
-          <p>Buy and sell books, calculators and everyday essentials with students at Iqra University.</p>
-          <a class="btn" href="products.html">Browse listings</a>
+    <main id="main" class="home-main">
+      <section class="cover">
+        <img class="cover-photo" width="1400" height="933" src="assets/campus-aisle.webp" alt="A student choosing a book in a library aisle" fetchpriority="high">
+        <div class="cover-ink"></div>
+        <div class="cover-inner">
+          <div class="cover-copy">
+            <p class="location">Iqra University / Karachi</p>
+            <h1>The campus<br>
+              <em>exchange.</em>
+            </h1>
+            <p class="lead">Buy and sell second-hand books, tech and lab gear. Pick up between classes.</p>
+            <form class="cover-search" action="products.html">
+              <label for="search" class="sr-only">Search the marketplace</label>
+              <input id="search" name="q" type="search" placeholder="What are you looking for?" maxlength="100">
+              <button>Search</button>
+            </form>
+          </div>
         </div>
-        <img src="assets/hero.webp" alt="A hand holding a stack of university books">
       </section>
-      <form class="search" action="products.html">
-        <label for="search">Search the marketplace</label>
-        <div>
-          <input id="search" name="q" placeholder="Search books, calculators, lab gear…">
-          <button>Search</button>
+      <nav class="category-band" aria-label="Shop by category">
+        <div class="band-inner">
+          <span>Shop by category</span>
+          <a href="products.html?category=Books">Books</a>
+          <a href="products.html?category=Electronics">Electronics</a>
+          <a href="products.html?category=Lab%20supplies">Lab supplies</a>
+          <a href="products.html?category=Accessories">Accessories</a>
+          <a href="products.html?category=Stationery">Stationery</a>
         </div>
-      </form>
-      <nav class="categories" aria-label="Shop by category"><a href="products.html?category=Books">Books</a><a href="products.html?category=Electronics">Electronics</a><a href="products.html?category=Lab%20supplies">Lab supplies</a><a href="products.html?category=Accessories">Accessories</a><a href="products.html?category=Stationery">Stationery</a></nav>
-      <div class="sectionhead">
-        <div>
-          
-          <h2>Latest listings</h2>
+      </nav>
+      <section class="market-floor">
+        <div class="sectionhead">
+          <h2>Campus buying guides</h2>
+          <a href="products.html">Browse all listings</a>
         </div>
-        <a href="products.html">View all listings</a>
-      </div>
-      <div class="grid" id="featured"></div>
+        <div class="grid" id="featured"></div>
+      </section>
     </main>
     <footer>
       <div>
-        <strong>CampusCart.</strong>
+        <strong>CampusCart</strong>
         <p>Iqra University student marketplace</p>
       </div>
       <nav aria-label="More pages">
         <a href="account.html">My listings &amp; orders</a>
         <a href="contact.html">Contact &amp; pickup</a>
-        <a href="admin.html">Listing moderation</a>
         <a href="course/index.html">Course edition</a>
       </nav>
     </footer>

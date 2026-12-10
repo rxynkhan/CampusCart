@@ -3,20 +3,24 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#171425">
     <title>Browse listings | CampusCart</title>
     <link rel="stylesheet" href="assets/site.css">
-    <script defer src="seed.js"></script>
+    <script defer src="assets/vendor/sweetalert2-11.26.26.min.js"></script>
+    <script defer src="feedback.js"></script>
+    <script defer src="assets/vendor/supabase-2.49.8.js"></script>
+    <script defer src="connection.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body data-page="products">
     <a class="skip" href="#main">Skip to content</a>
     <header>
       <div class="bar">
-        <a class="brand" href="index.html">
-          <b aria-hidden="true">C</b> CampusCart<span>.</span>
+        <a class="brand" href="index.html" aria-label="CampusCart home">
+          <b aria-hidden="true">CC</b>
+          <span>CampusCart</span>
         </a>
         <nav aria-label="Main navigation">
-          <a href="index.html">Home</a>
           <a href="products.html" aria-current="page">Marketplace</a>
           <a href="wanted.html">Wanted</a>
           <a href="wishlist.html">Saved</a>
@@ -24,7 +28,7 @@
         </nav>
         <div class="actions">
           <a id="userLink" href="login.html">Log in</a>
-          <a class="btn" href="sell.html">Sell an item</a>
+          <a class="header-cta" href="sell.html">Sell an item</a>
         </div>
       </div>
     </header>
@@ -36,13 +40,12 @@
     </main>
     <footer>
       <div>
-        <strong>CampusCart.</strong>
+        <strong>CampusCart</strong>
         <p>Iqra University student marketplace</p>
       </div>
       <nav aria-label="More pages">
         <a href="account.html">My listings &amp; orders</a>
         <a href="contact.html">Contact &amp; pickup</a>
-        <a href="admin.html">Listing moderation</a>
         <a href="course/index.html">Course edition</a>
       </nav>
     </footer>
