@@ -32,7 +32,7 @@ const detailsAttrs = line => 'data-order="'+escaped(line.order)+'"';
 const owned = () => model.items.filter(p=>p.mine);
 const isOpen = line => ['Requested','Accepted'].includes(line.status);
 const when = iso => new Intl.DateTimeFormat('en-GB',{dateStyle:'medium'}).format(new Date(iso));
-const passwordRequirements = 'at least 8 characters with an uppercase letter, a number and a symbol (such as ! or #).';
+const passwordRequirements = 'at least 8 characters with an uppercase letter, a lowercase letter, a number and a symbol (such as ! or #).';
 const passwordGuide = 'Use '+passwordRequirements;
 
 function passwordField(key, label, creating, hintId) {
@@ -43,8 +43,8 @@ function passwordField(key, label, creating, hintId) {
 }
 
 function validateNewPassword(password) {
-  if (Array.from(password).length < 8 || !/\p{Lu}/u.test(password) ||
-      !/[\p{P}\p{S}]/u.test(password) || !/\p{Nd}/u.test(password)) throw Error(passwordGuide);
+  if (Array.from(password).length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) ||
+      !/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/.test(password) || !/[0-9]/.test(password)) throw Error(passwordGuide);
   if (new TextEncoder().encode(password).length > 72) throw Error('This password exceeds the 72-byte limit. Choose a shorter password.');
 }
 
@@ -54,6 +54,7 @@ function humanError(error) {
   if (/invalid login credentials/i.test(msg)) return 'The username or password does not match.';
   if (/check constraint|violates not-null|invalid input syntax/i.test(msg)) return 'One of the values is outside the allowed range. Check the form and try again.';
   if (/jwt expired|invalid jwt|session.*expired/i.test(msg)) return 'Your session has expired. Log in again.';
+  if (/email address.*not authorized|error sending (?:confirmation|magic link) email/i.test(msg)) return 'CampusCart cannot deliver verification emails yet. Please try again after the email sender is connected.';
   if (/rate limit/i.test(msg)) return 'Too many attempts. Wait a moment and try again.';
   return msg || 'Something interrupted this action. Please try again.';
 }

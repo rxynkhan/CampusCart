@@ -24,6 +24,8 @@ Both thresholds must be reached. Buyers can see an agreed price on their own pic
 
 New accounts use a username, a real email, a password and Supabase email verification. New sessions prove the password and email code. Accounts created before the email rollout can still sign in with their original username and password. Existing users can enroll their recovery methods in Settings. Guest browsing is public. Administrator access stays with the previously assigned account.
 
+Passwords need at least eight characters with an uppercase letter, a lowercase letter, a number and a symbol. The password meter updates while you type.
+
 Choose two different questions and private answers. Case and surrounding or repeated spaces are ignored. A newly generated recovery code has 25 random characters. Save the code when it appears. Settings can display a newly generated replacement, which invalidates the previous one. Only hashes are stored, so an earlier code cannot be redisplayed. Editing recovery settings requires the current password.
 
 **Forgot password** accepts the username and either the code or both answers. The reset itself needs no mailbox, phone or logged-in session. Recovery with a code issues its single-use replacement. A successful reset ends existing marketplace sessions. Normal sign-in requirements still apply afterward. Security questions are easier to guess than a random code. Choose answers that other people could not find online.

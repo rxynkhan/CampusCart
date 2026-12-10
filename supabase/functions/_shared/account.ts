@@ -19,8 +19,8 @@ export async function alias(handle:string) {
   return hex(await crypto.subtle.digest("SHA-256",encoder.encode("campuscart:"+handle)))+"@accounts.campuscart.invalid";
 }
 export function passwordRule(v:unknown) {
-  if (typeof v!=="string" || Array.from(v).length<8 || !/\p{Lu}/u.test(v) || !/\p{Nd}/u.test(v) || !/[\p{P}\p{S}]/u.test(v))
-    throw new Fault(400,"Use at least 8 characters with an uppercase letter, a number and a symbol.");
+  if (typeof v!=="string" || Array.from(v).length<8 || !/[A-Z]/.test(v) || !/[a-z]/.test(v) || !/[0-9]/.test(v) || !/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/.test(v))
+    throw new Fault(400,"Use at least 8 characters with an uppercase letter, a lowercase letter, a number and a symbol.");
   if (encoder.encode(v).length>72) throw new Fault(400,"Choose a password that fits within 72 bytes.");
 }
 export const questionIds = ["school","birthplace","book","teacher","street","keepsake"];

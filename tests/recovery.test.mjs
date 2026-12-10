@@ -65,6 +65,7 @@ assert.match(missing.p.error,/Please enter your username along with/);
 assert.equal((await invoke(recovery,{...reset,username:'other'})).status,400);
 assert.equal((await invoke(recovery,{...reset,newPassword:'weak'})).status,400);
 assert.equal((await invoke(recovery,{...reset,code:'wrong'})).status,400);
+assert.equal((await invoke(recovery,{...reset,newPassword:'UPPERCASE77!'})).status,400);
 assert.equal(updates,0);
 const attempts=await Promise.all([invoke(recovery,reset),invoke(recovery,reset)]);
 assert.equal(attempts.filter(x=>x.status===200).length,1);

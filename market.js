@@ -39,7 +39,7 @@ const Market = (() => {
       let score=0;
       if(pwd){
         score=1;
-        try{validateNewPassword(pwd);score=Array.from(pwd).length>=12 && /\p{Ll}/u.test(pwd)?3:2;}catch{}
+        try{validateNewPassword(pwd);score=Array.from(pwd).length>=12?3:2;}catch{}
       }
       meter.dataset.score=score;
       meter.querySelector('meter').value=score;
