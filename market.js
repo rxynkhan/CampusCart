@@ -64,19 +64,6 @@ const Market = (() => {
     if([result.a1,result.a2].some(x=>x.trim().length<3||x.trim().length>120))throw Error('Each answer must be 3 to 120 characters long.');
     return result;
   }
-  async function verifyEmail(email){
-    const result=await dialog.fire({titleText:'Check your email',text:'Enter the six-digit code sent to '+email+'.',input:'text',
-      inputLabel:'Six-digit email code',inputAttributes:{autocomplete:'one-time-code',inputmode:'numeric',maxlength:'6'},
-      showCancelButton:true,confirmButtonText:'Verify email',showLoaderOnConfirm:true,allowOutsideClick:()=>!Swal.isLoading(),
-      preConfirm:async value=>{
-        const token=String(value||'').trim();
-        if(!/^[0-9]{6}$/.test(token)){Swal.showValidationMessage('Enter all six digits.');return false;}
-        const r=await cloud.auth.verifyOtp({email,token,type:'email'});
-        if(r.error){Swal.showValidationMessage('That code is invalid or expired. Check the latest email and try again.');return false;}
-        return true;
-      }});
-    return result.isConfirmed;
-  }
   async function showCode(code){
     await dialog.fire({titleText:'Save your recovery code',html:'<p>Save this code in a password manager or take a screenshot before continuing. Use it with your CampusCart username.</p><p class="recovery-code">'+escaped(code)+'</p>',
       confirmButtonText:'I saved my code',allowOutsideClick:false,allowEscapeKey:false,showCloseButton:false});
@@ -130,7 +117,7 @@ const Market = (() => {
     const [profile,earnings]=await Promise.all([rpc('cc_profile',{person}),own?rpc('cc_my_earnings'):Promise.resolve(null)]);
     if(!profile){app.innerHTML=empty('Seller unavailable','This profile is currently unavailable.',link('products','Browse listings'));return;}
     const items=model.items.filter(p=>p.seller_id===person&&!p.hidden&&!p.guide),phone=profile.phone;
-    app.innerHTML='<section class="seller-hero">'+avatar(profile)+'<div class="seller-intro"><span class="badge level-'+profile.level.toLowerCase()+'">'+escaped(profile.level)+' seller</span>'+
+    app.innerHTML='<section class="seller-hero">'+avatar(profile)+'<div class="seller-intro"><span title="Bronze: 0–4 completed sales. Silver: 5–14. Gold: 15 or more." class="badge level-'+profile.level.toLowerCase()+'">'+escaped(profile.level)+' seller</span>'+
       '<h2>'+escaped(profile.name)+'</h2>'+(profile.bio?'<p class="bio">'+escaped(profile.bio)+'</p>':'')+
       (phone?'<p><a href="tel:'+escaped(phone.replace(/[^+0-9]/g,''))+'">'+escaped(phone)+'</a></p>':'')+
       (own?'<a href="settings.html">Edit profile</a>':'')+'</div><div class="seller-numbers"><div><b>'+profile.sold+'</b><span>Products sold</span></div>'+
@@ -342,6 +329,6 @@ const Market = (() => {
     }
     return true;
   }
-  return {strength,updateStrength,questionFields,readQuestions,showCode,verifyEmail,edge,forgotPage,setRecoveryTab,resetPassword,
+  return {strength,updateStrength,questionFields,readQuestions,showCode,edge,forgotPage,setRecoveryTab,resetPassword,
     profilePage,settingsPage,messagesPage,inactiveView,soldButton,action,submit};
 })();

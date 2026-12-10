@@ -1,24 +1,35 @@
-import {admin,alias,answerHashes,codeHash,Fault,limit,newCode,passwordRule,questions,recheck,serve,validHandle,verifiedEmail} from "../_shared/account.ts";
+import {admin,alias,answerHashes,codeHash,Fault,limit,newCode,passwordClient,passwordRule,questions,serve,usernameService,validHandle} from "../_shared/account.ts";
 
-// Auth has already sent and verified an email OTP. This function cannot confirm an email or assign a role.
 serve(async(req,p)=>{
-  const {user,session}=await verifiedEmail(req);
-  const handle=String(p.handle||"").trim().toLowerCase(),name=String(p.name||"").trim();
+  const handle=String(p.handle||"").trim().toLowerCase(),password=p.password;
   if(!validHandle(handle))throw new Fault(400,"Use a username of 3 to 40 characters.");
-  if(!["enroll","login"].includes(String(p.action)))throw new Fault(400,"Choose registration or login.");
-  const enrolling=p.action==="enroll";
-  if(enrolling && (!name||name.length>60))throw new Fault(400,"Enter a display name of up to 60 characters.");
-  if(enrolling)passwordRule(p.password);
-  await limit(req,user.id,enrolling?"register":"login");
-  // Enrollment and login both prove the account password without replacing the verified email session.
-  await recheck(user.email!,user.id,p.password);
-  const payload:Record<string,unknown>={member:user.id,session,handle,alias:await alias(handle),name};
-  let code;
-  if(enrolling){
-    const pairs=questions(p),salt=crypto.randomUUID();code=newCode();
-    payload.proof={salt,code_hash:await codeHash(salt,code),...await answerHashes(salt,pairs)};
+  if(typeof password!=="string" || !password)throw new Fault(400,"Enter your password.");
+  const registering=p.action==="register";
+  if(!registering && p.action!=="login")throw new Fault(400,"Choose registration or login.");
+  await limit(req,handle,registering?"register":"login");
+  const lookup={handle,legacy_alias:await alias(handle)};
+  let email:string,code:string|undefined,known=true;
+  if(registering){
+    const name=String(p.name||"").trim();
+    if(!name||name.length>60)throw new Fault(400,"Enter a display name of up to 60 characters.");
+    passwordRule(password);
+    const pairs=questions(p),salt=crypto.randomUUID(),ticket=crypto.randomUUID();
+    code=newCode();
+    const proof={salt,code_hash:await codeHash(salt,code),...await answerHashes(salt,pairs)};
+    email="username."+crypto.randomUUID()+"@accounts.campuscart.invalid";
+    if(!await usernameService("reserve",{...lookup,ticket,destination:email,proof}))
+      throw new Fault(409,"That username is already in use. Log in or choose another username.");
+    // The destination is an internal Auth identifier generated here. No student email is accepted or contacted.
+    const {error}=await admin.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{display_name:name,campuscart_ticket:ticket}});
+    if(error){
+      await usernameService("cancel",{handle,ticket});
+      throw new Fault(503,"Account creation could not be confirmed. Try logging in before registering again.");
+    }
+  }else{
+    const destination=await usernameService("destination",lookup);
+    known=Boolean(destination);email=destination||lookup.legacy_alias;
   }
-  const {error}=await admin.rpc("cc_verified_service",{command:enrolling?"enroll":"login",p:payload});
-  if(error)throw new Fault(400,enrolling?"That username or email is already registered. Log in or choose another username.":"The account details did not match.");
-  return {saved:true,...(code?{code}:{})};
+  const {data,error}=await passwordClient().auth.signInWithPassword({email,password});
+  if(!known||error||!data.session)throw new Fault(registering?503:401,registering?"Your account was created. Log in with your username and password.":"The username or password does not match.");
+  return {access_token:data.session.access_token,refresh_token:data.session.refresh_token,...(code?{code}:{})};
 });

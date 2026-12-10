@@ -6,7 +6,7 @@ import {registerHooks} from 'node:module';
 const handle='qa-student', member=crypto.randomUUID(), session=crypto.randomUUID();
 const email='recovery-fixture@example.invalid', originalPassword='Original1!Fixture';
 const oldPassword=()=>account.password;
-const account={password:originalPassword};
+const account={password:originalPassword,destination:null};
 const user={id:member,email,email_confirmed_at:new Date().toISOString(),app_metadata:{}};
 const jwt=['test',Buffer.from(JSON.stringify({session_id:session,amr:[{method:'otp',timestamp:Math.floor(Date.now()/1000)}]})).toString('base64url'),'fixture'].join('.');
 let record=null,updates=0,revocations=0,blocked=false;
@@ -14,10 +14,10 @@ globalThis.ccMock=()=>({
   rpc:async(name,{command,p}={})=>{
     let data;
     if(name==='cc_registration_slot'||name==='cc_session_ok')data=true;
-    else if(name==='cc_verified_service'){
-      if(command==='lookup')data=p.member===member || p.handle===handle?record:null;
-      if(command==='enroll'){record={member,version:1,...p.proof};data=true;}
-      if(command==='login')data=true;
+    else if(name==='cc_username_service'){
+      if(command==='proof')data=p.member===member || p.handle===handle?record:null;
+      if(command==='destination')data=p.handle===handle?account.destination:null;
+      if(command==='reserve'){data=!record;if(data){account.destination=p.destination;record={member,version:1,...p.proof};}}
     }else if(name==='cc_recovery_service'){
       if(command==='limit')data=!blocked;
       if(command==='claim'){
@@ -35,9 +35,9 @@ globalThis.ccMock=()=>({
   },
   auth:{
     getUser:async token=>({data:{user:token===jwt?user:null},error:null}),
-    signInWithPassword:async p=>({data:{user:p.email===email&&p.password===account.password?user:null},error:null}),
+    signInWithPassword:async p=>{const ok=[email,account.destination].includes(p.email)&&p.password===account.password;return {data:{user:ok?user:null,session:ok?{access_token:jwt,refresh_token:'test-token'}:null},error:null};},
     signOut:async()=>({error:null}),
-    admin:{updateUserById:async(id,p)=>{assert.equal(id,member);updates++;account.password=p.password;return {data:{user},error:null};}}
+    admin:{createUser:async p=>{assert.match(p.email,/^username[.].+@accounts[.]campuscart[.]invalid$/);assert.equal(p.password,originalPassword);return {data:{user},error:null};},updateUserById:async(id,p)=>{assert.equal(id,member);updates++;account.password=p.password;return {data:{user},error:null};}}
   }
 });
 const fake='data:text/javascript,'+encodeURIComponent('export const createClient=(...args)=>globalThis.ccMock(...args);');
@@ -53,9 +53,12 @@ async function invoke(fn,body,auth=false){
   const res=await fn(req);return {status:res.status,p:await res.json()};
 }
 const answers={q1:'school',a1:'  River   Road  ',q2:'book',a2:'Saffron Tree'};
-const enrollment={action:'enroll',handle,name:'Seller',password:originalPassword,...answers};
-assert.equal((await invoke(access,enrollment)).status,401);
-let reply=await invoke(access,enrollment,true);assert.equal(reply.status,200);
+const enrollment={action:'register',handle,name:'Seller',password:originalPassword,...answers};
+assert.equal((await invoke(access,{...enrollment,password:'weak'})).status,400);
+let reply=await invoke(access,enrollment);assert.equal(reply.status,200);
+assert.equal((await invoke(access,enrollment)).status,409);
+assert.equal((await invoke(access,{action:'login',handle,password:originalPassword})).status,200);
+assert.equal((await invoke(access,{action:'login',handle,password:'wrong'})).status,401);
 const code=reply.p.code;
 assert.match(code,/^[A-Z2-9]{5}(-[A-Z2-9]{5}){4}$/);
 assert.ok(!JSON.stringify(record).includes(code));assert.ok(!JSON.stringify(record).includes('river'));
@@ -84,4 +87,4 @@ assert.equal((await invoke(recovery,{action:'questions',current:oldPassword(),..
 assert.equal((await invoke(recovery,questions)).status,400);
 assert.equal((await invoke(recovery,{...questions,...changed})).status,200);
 blocked=true;assert.equal((await invoke(recovery,{...reset,code:reply.p.code})).status,429);
-console.log('Edge recovery tests passed: verified enrollment, mandatory username, both proofs, password policy, code rotation, concurrency, reauthentication, question changes, session revocation and throttling.');
+console.log('Edge recovery tests passed: username registration and login, mandatory username, both proofs, password policy, code rotation, concurrency, reauthentication, question changes, session revocation and throttling.');

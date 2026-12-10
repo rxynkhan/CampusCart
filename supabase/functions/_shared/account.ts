@@ -70,23 +70,15 @@ export async function limit(req:Request,handle:string,mode:string) {
     !await db("limit",{key:await signed("account|"+mode+"|"+handle),maximum:mode==="reset"?5:12}))
     throw new Fault(429,"Too many attempts. Try again in 15 minutes.");
 }
-export async function recoveryFor(p:Record<string,unknown>) {
-  const {data,error}=await admin.rpc("cc_verified_service",{command:"lookup",p});
-  if(error)throw new Fault(503,"Recovery is temporarily unavailable.");
+export function passwordClient() {
+  return createClient(url,publicKey,{auth:authOptions});
+}
+export async function usernameService(command:string,p:Record<string,unknown>) {
+  const {data,error}=await admin.rpc("cc_username_service",{command,p});
+  if(error)throw new Fault(503,"Account access is temporarily unavailable. Try again.");
   return data;
 }
-export async function verifiedEmail(req:Request) {
-  const token=(req.headers.get("Authorization")||"").replace(/^Bearer /i,"");
-  if(!token)throw new Fault(401,"Verify your email to continue.");
-  const check=await admin.auth.getUser(token);
-  if(check.error||!check.data.user?.email_confirmed_at)throw new Fault(401,"Verify your email to continue.");
-  const payload=token.split(".")[1];
-  const jwt=JSON.parse(atob(payload.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(payload.length/4)*4,"=")));
-  const recent=Array.isArray(jwt.amr) && jwt.amr.some((v:{method:string,timestamp:number})=>
-    v.method==="otp" && Math.abs(Date.now()/1000-v.timestamp)<=900);
-  if(!recent || !jwt.session_id)throw new Fault(403,"Use a fresh email code to continue.");
-  return {user:check.data.user,session:jwt.session_id};
-}
+export const recoveryFor=(p:Record<string,unknown>)=>usernameService("proof",p);
 export async function identity(req:Request) {
   const token=(req.headers.get("Authorization")||"").replace(/^Bearer /i,"");
   if(!token)throw new Fault(401,"Log in again to continue.");
@@ -103,7 +95,7 @@ export async function recheck(email:string,id:string,password:unknown) {
   await client.auth.signOut({scope:"local"});
 }
 type Input = Record<string,unknown>;
-export function serve(handler:(req:Request,p:Input)=>Promise<object>) {
+export function serve(handler:(req:Request,p:Input)=>Promise<object>,maxBytes=8192) {
   const origins=new Set([Deno.env.get("CAMPUSCART_SITE_ORIGIN")||"https://rxynkhan.github.io","http://127.0.0.1:4173","http://localhost:4173"]);
   Deno.serve(async req=>{
     const origin=req.headers.get("Origin")||"";
@@ -117,11 +109,11 @@ export function serve(handler:(req:Request,p:Input)=>Promise<object>) {
       if(req.method==="OPTIONS")return new Response(null,{headers,status:204});
       if(req.method!=="POST")throw new Fault(405,"Use POST.");
       if(req.headers.get("apikey")!==publicKey)throw new Fault(401,"Application key required.");
-      if(Number(req.headers.get("content-length")||0)>8192)throw new Fault(413,"Request too large.");
+      if(Number(req.headers.get("content-length")||0)>maxBytes)throw new Fault(413,"Request too large.");
       const reader=req.body?.getReader(); if(!reader)throw new Fault(400,"Invalid request.");
       const decoder=new TextDecoder();let raw="",size=0;
       for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;
-        if(size>8192){await reader.cancel();throw new Fault(413,"Request too large.");}raw+=decoder.decode(value,{stream:true});}
+        if(size>maxBytes){await reader.cancel();throw new Fault(413,"Request too large.");}raw+=decoder.decode(value,{stream:true});}
       let p;try{p=JSON.parse(raw+decoder.decode());}catch{throw new Fault(400,"Invalid request.");}
       if(!p||typeof p!=="object"||Array.isArray(p))throw new Fault(400,"Invalid request.");
       return out(200,await handler(req,p));

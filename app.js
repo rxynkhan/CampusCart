@@ -7,7 +7,6 @@ const app = document.querySelector('#app');
 const categories = ['Books', 'Electronics', 'Lab supplies', 'Accessories', 'Stationery'];
 const campuses = ['M9', 'Main', 'North'];
 const courses = ['General', 'Computing', 'Mathematics', 'Engineering', 'Science'];
-const pickups = ['Library entrance', 'Student centre', 'Main gate', 'Lab reception'];
 const conditions = ['Good', 'Like new', 'New', 'Fair'];
 const semesters = [1,2,3,4,5,6,7,8];
 const reportReasons = ['Misleading listing', 'Inappropriate item', 'Duplicate listing'];
@@ -54,7 +53,6 @@ function humanError(error) {
   if (/invalid login credentials/i.test(msg)) return 'The username or password does not match.';
   if (/check constraint|violates not-null|invalid input syntax/i.test(msg)) return 'One of the values is outside the allowed range. Check the form and try again.';
   if (/jwt expired|invalid jwt|session.*expired/i.test(msg)) return 'Your session has expired. Log in again.';
-  if (/email address.*not authorized|error sending (?:confirmation|magic link) email/i.test(msg)) return 'CampusCart cannot deliver verification emails yet. Please try again after the email sender is connected.';
   if (/rate limit/i.test(msg)) return 'Too many attempts. Wait a moment and try again.';
   return msg || 'Something interrupted this action. Please try again.';
 }
@@ -67,7 +65,7 @@ const change = (op,p={}) => rpc('cc_act',{op,p});
 
 function returnPath() {
   const raw=params.get('next') || 'account.html';
-  if (!/^(?:index|listing|sell|wanted|wishlist|cart|checkout|account|products|settings|messages|profile)\.html(?:\?[^#]*)?$/.test(raw)) return 'account.html';
+  if (!/^(?:index|listing|sell|wanted|wishlist|cart|checkout|account|confirmation|products|settings|messages|profile)\.html(?:\?[^#]*)?$/.test(raw)) return 'account.html';
   const u=new URL(raw,location.href);
   return u.origin===location.origin ? u.pathname.split('/').pop()+u.search : 'account.html';
 }
@@ -82,12 +80,14 @@ function gate() {
 }
 
 function photoTag(p,key='') {
+  if(p.photo_paths?.length)return ListingEditor.picture(p.photo_paths[0],p.name,key);
   const preset=/^assets\/item-[0-5]\.webp$/.test(p.image);
   const fallback=photoPaths[Math.max(0,categories.indexOf(p.category))];
   const tag=p.image==='photo'?' data-photo="'+escaped(p.id)+'" data-rev="'+p.revision+'"':'';
   return '<img '+(key?'class="'+key+'" ':'')+'src="'+(preset?p.image:fallback)+'" alt="'+escaped(p.name)+'" loading="lazy"'+tag+'>';
 }
 async function loadPhoto(img) {
+  if(img.dataset.productImage)return ListingEditor.load(img);
   const key=img.dataset.photo+'@'+img.dataset.rev;
   try {
     if (!photoCache.has(key)) photoCache.set(key,rpc('cc_photo',{p_id:img.dataset.photo}));
@@ -99,7 +99,7 @@ const photoObserver = 'IntersectionObserver' in window ? new IntersectionObserve
   for (const e of entries) if(e.isIntersecting){photoObserver.unobserve(e.target);loadPhoto(e.target);}
 },{rootMargin:'220px'}) : null;
 function images() {
-  document.querySelectorAll('img[data-photo]').forEach(img=>photoObserver?photoObserver.observe(img):loadPhoto(img));
+  document.querySelectorAll('img[data-photo],img[data-product-image]').forEach(img=>photoObserver?photoObserver.observe(img):loadPhoto(img));
 }
 const guides = {
   P001:'Check the edition, syllabus and condition of worked examples.',
@@ -125,7 +125,8 @@ function guideView(p) {
 }
 function card(p) {
   const saved=model.saved.includes(p.id);
-  return '<article class="card"><a href="'+href('listing',p.id)+'">'+photoTag(p)+'<div class="info"><small>'+escaped(p.category)+' / '+escaped(p.condition)+'</small><h3>'+escaped(p.name)+'</h3><strong>'+cash(p.price)+'</strong><p>'+escaped(p.description)+'</p><small>'+escaped(p.campus)+' Campus · '+escaped(p.status)+'</small></div></a>'+
+  return '<article class="card"><a href="'+href('listing',p.id)+'">'+photoTag(p)+'<div class="info"><small>'+escaped(p.category)+' / '+escaped(p.condition)+'</small><h3>'+escaped(p.name)+'</h3><strong>'+cash(p.price)+'</strong><p>'+escaped(p.description)+'</p><small>'+escaped(p.campus)+' Campus · '+escaped(p.status)+'</small><small class="card-pickup">Pickup · '+escaped(p.pickup)+'</small></div></a>'+
+    (p.mine?'':CampusPickups.requestButton(p,true))+
     (p.mine?'':button(saved?'unsave':'save',saved?'Saved':'Save',p.id,'class="save-control" aria-pressed="'+saved+'" aria-label="'+escaped((saved?'Unsave ':'Save ')+p.name)+'"'))+'</article>';
 }
 function grid(items) {return items.length?'<div class="grid">'+items.map(card).join('')+'</div>':empty('No listings found','Try another search or category.');}
@@ -151,11 +152,9 @@ function authPage() {
   const alt='<a href="'+(register?'login':'register')+'.html'+next+'">'+(register?'Already registered? Log in':'Create an account')+'</a>'+(register?'':' · <a href="forgot.html">Forgot password?</a>');
   const fields=(register?input('name','Display name','','required maxlength="60" autocomplete="nickname"'):'')+
     input('student','CampusCart username or student ID','','required minlength="3" maxlength="40" autocomplete="username" autocapitalize="none"')+
-    input('email',register?'Email address':'Email address (for email-verified accounts)','','type="email" maxlength="254" autocomplete="email" '+(register?'required':''))+
-    (register?'':'<small>Already had a CampusCart account before email verification? Leave the email field empty.</small>')+
     passwordField('password','CampusCart password',register,'password-hint')+
     (register?Market.strength('password')+Market.questionFields():'');
-  return '<div class="auth-pair">'+panel('<h2>'+(register?'Join CampusCart':'Welcome back')+'</h2><p>'+(register?'Use an email address you can open. Choose a username for signing in and for account recovery.':'Sign in to see your listings, conversations and pickups.')+'</p>'+form(page,fields,register?'Create account':'Log in','novalidate')+'<p>'+alt+'</p>')+
+  return '<div class="auth-pair">'+panel('<h2>'+(register?'Join CampusCart':'Welcome back')+'</h2><p>'+(register?'Choose a username and password. Save your recovery code when it appears.':'Sign in to see your listings, conversations and pickups.')+'</p>'+form(page,fields,register?'Create account':'Log in','novalidate')+'<p>'+alt+'</p>')+
     '<section class="panel quick-panel"><h2>Browse as a guest</h2><p>Look through student listings and buying guides.</p>'+link('products','Browse marketplace')+'</section></div>';
 }
 
@@ -167,21 +166,16 @@ function listingPage() {
   const actions=p.mine?(p.locked?link('account','Manage pickup'):link('sell','Edit listing',id)):
     (p.status==='Available'?(inCart?link('cart','View cart'):button('add','Add to cart',id)):'')+
     button(saved?'unsave':'save',saved?'Remove from saved':'Save listing',id);
-  return '<div class="detail">'+photoTag(p)+'<section><small>'+escaped(p.category)+' / '+escaped(p.condition)+'</small><h2>'+escaped(p.name)+'</h2><strong>'+cash(p.price)+'</strong><p>'+escaped(p.description)+'</p><dl>'+
+  return '<div class="detail">'+ListingEditor.gallery(p)+'<section><small>'+escaped(p.category)+' / '+escaped(p.condition)+'</small><h2>'+escaped(p.name)+'</h2><strong>'+cash(p.price)+'</strong><p>'+escaped(p.description)+'</p><dl>'+
     [['Listed by',p.seller],['Campus',p.campus],['Pickup point',p.pickup],['Course',p.course+' · Semester '+p.semester],['Availability',p.status]].map(([k,v])=>'<dt>'+k+'</dt><dd>'+escaped(v)+'</dd>').join('')+
-    '</dl><div class="buttons">'+link('profile','Seller profile',p.seller_id)+actions+
+    '</dl><div class="buttons">'+CampusPickups.requestButton(p)+link('profile','Seller profile',p.seller_id)+actions+
       (p.mine?Market.soldButton(p):(['Available','Reserved'].includes(p.status)?button('start-chat','Message seller',p.id):''))+'</div></section></div>'+
     (p.mine?'':panel('<details><summary>Report this listing</summary>'+form('report',select('reason','Reason',reportReasons),'Send report')+'</details>'));
 }
 function sellPage() {
   const p=id?model.items.find(x=>x.id===id&&(x.mine||model.user.staff)):{};
   if(!p||p.locked)return empty('Listing cannot be edited','Open your account to review the current pickup.',link('account','My account'));
-  const fields=input('name','Item name',p.name)+'<label>Description<textarea name="description" required maxlength="350">'+escaped(p.description)+'</textarea></label>'+
-    input('price','Price (PKR)',p.price,'type="number" min="1" max="1000000" step="1" required')+select('category','Category',categories,p.category)+
-    select('condition','Condition',conditions,p.condition)+select('campus','Campus',campuses,p.campus)+select('course','Course',courses,p.course)+
-    select('semester','Semester',semesters,p.semester)+select('pickup','Pickup point',pickups,p.pickup)+select('status','Availability',(p.status==='Sold'?['Sold']:['Available','Reserved','Inactive']),p.status)+'<small>Choose Inactive to take the item off the marketplace. Choose Available to list it again.</small>'+
-    '<label>Item photograph<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><small>Use a photo of your item. A category photograph is used if you leave this blank.</small><img class="photo-preview" alt="Selected item photograph" hidden>';
-  return panel(form('sell',fields,id?'Save changes':'Publish listing','data-revision="'+(p.revision||0)+'"'));
+  return ListingEditor.editor(p);
 }
 function wantedPage() {
   const formBox=model.user?form('wanted',input('name','What do you need?',params.get('item')||'')+select('campus','Pickup campus',campuses),'Post request'):
@@ -212,15 +206,15 @@ function lineView(l,seller=false) {
   const notes=(l.notes||[]).map(n=>'<div class="thread"><strong>'+escaped(n.author)+'</strong><p>'+escaped(n.body)+'</p></div>').join('');
   let actions='';
   if(isOpen(l)){
-    if(seller) actions+=l.status==='Requested'?button('accept','Accept pickup',l.id,attrs):button('mark-sold','Mark as sold',l.id,attrs);
-    actions+=button('cancel','Cancel pickup',l.id,attrs);
+    if(seller) actions+=l.status==='Requested'?button('accept','Accept pickup',l.id,attrs)+button('decline','Decline',l.id,attrs):button('mark-sold','Mark as sold',l.id,attrs);
+    if(!seller || l.status==='Accepted')actions+=button('cancel','Cancel pickup',l.id,attrs);
   }
-  return '<section class="orderline"><span class="status">'+escaped(l.status)+'</span><h3>'+escaped(l.name)+'</h3><p>'+cash(l.price)+' · '+escaped(l.campus)+' Campus · '+escaped(l.pickup)+'</p><p>'+(seller?'Buyer: '+escaped(l.buyer):'Seller: '+escaped(l.seller))+'</p><div class="buttons">'+actions+'</div><details><summary>Pickup messages ('+(l.notes?.length||0)+')</summary>'+notes+
+  return '<section class="orderline"><span class="status">'+escaped(l.status)+'</span><h3>'+escaped(l.name)+'</h3><p>'+cash(l.price)+' · '+escaped(l.campus)+' Campus · '+escaped(l.pickup)+'</p><p>'+(seller?'Buyer: '+escaped(l.buyer):'Seller: '+escaped(l.seller))+'</p>'+(l.request_note?'<p class="pickup-note">Pickup note · '+escaped(l.request_note)+'</p>':'')+'<div class="buttons">'+actions+'</div><details><summary>Pickup messages ('+(l.notes?.length||0)+')</summary>'+notes+
     (isOpen(l)?form('note','<label>Message<textarea name="body" required maxlength="360" placeholder="Agree on a time and meeting point"></textarea></label>','Send message','data-item="'+escaped(l.id)+'" '+attrs):'')+'</details></section>';
 }
 function orderView(o) {
   return panel('<h2>Pickup '+escaped(o.id.slice(0,8))+'</h2><p>'+escaped(when(o.date))+' · '+escaped(o.buyer)+' · '+escaped(o.method)+'</p>'+
-    o.lines.map(l=>lineView(l)).join('')+'<p><b>Total for active and collected items · '+cash(o.lines.filter(l=>l.status!=='Cancelled').reduce((t,l)=>t+l.price,0))+'</b></p>');
+    o.lines.map(l=>lineView(l)).join('')+'<p><b>Total for active and collected items · '+cash(o.lines.filter(l=>!['Cancelled','Declined'].includes(l.status)).reduce((t,l)=>t+l.price,0))+'</b></p>');
 }
 function accountPage() {
   const user=model.user;
@@ -233,6 +227,7 @@ function accountPage() {
 
 async function render() {
   const me=model.user, u=document.getElementById('userLink');
+  CampusPickups.sync(me);
   u.textContent=me?me.name:'Log in';u.href=me?'account.html':'login.html';
   if(me && me.status!=='active'){
     if(app){app.innerHTML=Market.inactiveView();return;}
@@ -255,14 +250,14 @@ async function render() {
       app.innerHTML='<form class="filters">'+input('q','Search',params.get('q')||'','type="search" maxlength="100"')+
         select('category','Category',['All',...categories],params.get('category'))+select('campus','Campus',['All',...campuses],params.get('campus'))+select('course','Course',['All',...courses],params.get('course'))+select('semester','Semester',['All',...semesters],params.get('semester'))+'</form><section id="results"></section>';
       filterProducts();break;
-    case 'login':case 'register':app.innerHTML=authPage()+legacyAccess();break;
+    case 'login':case 'register':app.innerHTML=authPage();break;
     case 'listing':app.innerHTML=listingPage();break;
-    case 'sell':app.innerHTML=sellPage();break;
+    case 'sell':app.innerHTML=sellPage();ListingEditor.mount();break;
     case 'wanted':app.innerHTML=wantedPage();break;
     case 'wishlist':{const saved=model.items.filter(p=>!p.hidden&&model.saved.includes(p.id));app.innerHTML=saved.length?grid(saved):empty('No saved listings','Save an item to find it again later.',link('products','Browse listings'));break;}
     case 'cart':app.innerHTML=cartPage();break;
     case 'checkout':app.innerHTML=checkoutPage();break;
-    case 'account':app.innerHTML=accountPage()+legacyAccess();break;
+    case 'account':app.innerHTML=accountPage();break;
     case 'confirmation':{const o=model.orders.find(x=>x.id===id);app.innerHTML=o?orderView(o)+link('account','My account'):empty('Pickup unavailable','Check the account used to place this request.');break;}
   }
   images();
@@ -279,61 +274,18 @@ async function refresh() {
   await render();
 }
 
-async function digest(value) {
-  const sum = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(sum),b=>b.toString(16).padStart(2,'0')).join('');
-}
-
-function legacyRecords() {
-  try { return JSON.parse(localStorage.getItem('campuscart.v1')||'null'); } catch { return null; }
-}
-function legacyAccess() {
-  const old=legacyRecords();
-  if(!old?.users?.length)return '';
-  const active=old.users.some(p=>p.id===sessionStorage.getItem('campuscart.user'));
-  const fields=input('student','Previous student ID','','required autocomplete="off"')+
-    input('password','Previous device password','','required type="password" autocomplete="off"');
-  return panel('<details><summary>Download my earlier records from this device</summary><p>These records were saved before online accounts became available. The download contains only the selected profile’s listings and pickups.</p>'+
-    (active?button('legacy-export','Download the active device profile'):'')+form('legacy',fields,'Download my previous records')+'</details>');
-}
-function exportLegacy(data,person) {
-  const own=rows=>(rows||[]).filter(v=>v.owner===person.id);
-  const record={name:person.name,listings:own(data.items),wanted:own(data.requests),pickups:own(data.orders),
-    saved:data.saved?.[person.id]||[],cart:data.carts?.[person.id]||[]};
-  const url=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}));
-  const a=document.createElement('a');a.href=url;a.download='CampusCart-device-records.json';a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);Feedback.notice('Your records are ready to download.');
-}
-
 async function authenticate(type,values) {
   const handle=String(values.get('student')||'').trim().toLowerCase(), password=String(values.get('password')||'');
-  const email=String(values.get('email')||'').trim().toLowerCase(),register=type==='register';
+  const register=type==='register';
   if(!/^[a-z0-9][a-z0-9_.-]{2,39}$/.test(handle))throw Error('Start your username with a letter or number. Use 3 to 40 characters.');
   if(!password)throw Error('Enter your password.');
-  if(!register && !email){
-    const legacy=(await digest('campuscart:'+handle))+'@accounts.campuscart.invalid';
-    const {error}=await cloud.auth.signInWithPassword({email:legacy,password});if(error)throw Error(humanError(error));
-  }else{
-    if(!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)||email.endsWith('.invalid'))throw Error('Enter a valid email address, such as name@gmail.com.');
-    const name=String(values.get('name')||'').trim(),proof=register?Market.readQuestions(values):{};
-    if(register){validateNewPassword(password);if(!name||name.length>60)throw Error('Enter a display name of up to 60 characters.');}
-    const temp=supabase.createClient(PROJECT_URL,PUBLIC_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'cc-password-check-'+crypto.randomUUID()}});
-    const checked=await temp.auth.signInWithPassword({email,password});
-    if(!checked.error)await temp.auth.signOut({scope:'local'});
-    if(!register && checked.error)throw Error('The email address or password did not match.');
-    let sent;
-    if(register && checked.error){
-      sent=await temp.auth.signUp({email,password,options:{data:{display_name:name}}});
-      if(!sent.error && sent.data.session){await temp.auth.signOut({scope:'local'});sent=await cloud.auth.signInWithOtp({email,options:{shouldCreateUser:false}});}
-    }else sent=await cloud.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
-    if(sent.error)throw sent.error;
-    const confirmed=await Market.verifyEmail(email);
-    if(!confirmed)return;
-    try{
-      const result=await Market.edge('campuscart-access',{action:register?'enroll':'login',handle,password,name,...proof},true);
-      if(result.code)await Market.showCode(result.code);
-    }catch(error){await cloud.auth.signOut({scope:'local'});throw error;}
-  }
+  const name=String(values.get('name')||'').trim();
+  if(register){validateNewPassword(password);if(!name||name.length>60)throw Error('Enter a display name of up to 60 characters.');}
+  const proof=register?Market.readQuestions(values):{};
+  const result=await Market.edge('campuscart-access',{action:register?'register':'login',handle,password,name,...proof});
+  const {error}=await cloud.auth.setSession({access_token:result.access_token,refresh_token:result.refresh_token});
+  if(error)throw error;
+  if(register && result.code)await Market.showCode(result.code);
   Feedback.go(returnPath(),register?'Account created. You are signed in.':'You are signed in.');
 }
 
@@ -381,12 +333,9 @@ const confirmations={
 async function act(control) {
   const action=control.dataset.action,key=control.dataset.id;
   if(action==='retry'){await refresh();Feedback.notice('Marketplace refreshed.');return;}
-  if(action==='legacy-export'){
-    const old=legacyRecords(),person=old?.users.find(p=>p.id===sessionStorage.getItem('campuscart.user'));
-    if(!person)throw Error('This device profile is unavailable.');exportLegacy(old,person);return;
-  }
   if(action==='recovery-tab'){Market.setRecoveryTab(key);return;}
   if(!gate())return;
+  if(await CampusPickups.action(action,key,control))return;
   if(await Market.action(action,key,control))return;
   if(action==='logout'){
     if(model.user.quick && !await Feedback.confirm('Leave quick access?','Closing this session ends access to this temporary profile.','Log out'))return;
@@ -398,7 +347,7 @@ async function act(control) {
   if(confirmations[action] && !await Feedback.confirm(...confirmations[action]))return;
   const payload={id:key};
   if(control.dataset.order)payload.order=control.dataset.order;
-  await change(action,payload);await refresh();
+  await change(action,payload);if(['delete','admin_remove'].includes(action))await ListingEditor.cleanup();await refresh();
   if(['admin_remove','hide','dismiss'].includes(action))await reviewQueue();
   Feedback.notice(actionMessages[action]);
 }
@@ -407,11 +356,6 @@ async function submitForm(box) {
   const type=box.dataset.form,values=new FormData(box);
   const str=k=>String(values.get(k)||'').trim();
   if(['register','login','quick'].includes(type)){await authenticate(type,values);return;}
-  if(type==='legacy'){
-    const old=legacyRecords(),person=old?.users.find(p=>p.student===str('student').toLowerCase());
-    if(!person?.hash||person.hash!==await digest(person.salt+String(values.get('password'))))throw Error('Those credentials do not match an earlier profile on this device.');
-    exportLegacy(old,person);return;
-  }
   if(type==='recover'){await Market.resetPassword(box,values);return;}
   if(!gate())return;
   if(await Market.submit(type,box,values))return;
@@ -435,14 +379,7 @@ async function submitForm(box) {
     if(error)throw error;
     box.reset();Market.updateStrength(box);Feedback.notice('Your password has been changed.');return;
   }
-  if(type==='sell'){
-    const data=Object.fromEntries(['name','description','category','condition','campus','course','pickup','status'].map(k=>[k,str(k)]));
-    data.price=Number(str('price'));data.semester=Number(str('semester'));
-    if(id){data.id=id;data.revision=Number(box.dataset.revision);}
-    const preview=await selectedPhoto(values.get('photo'));if(preview)data.photo=preview;
-    const result=await change('sell',data);
-    Feedback.go(href('listing',result.id),id?'Listing updated.':data.status==='Inactive'?'Inactive listing saved.':'Your listing is live.');return;
-  }
+  if(type==='sell')return ListingEditor.publish(box);
   if(type==='checkout'){
     const review={},items=model.cart.slice().sort().map(itemById);
     for(const p of items)review[p.id]=[p.revision,p.price];
@@ -498,6 +435,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',async e=>{
   const target=e.target;
+  if(target.closest('form[data-form="sell"]'))return;
   if(target.closest('.filters')){updateFilters();return;}
   if(target.type==='file'){
     const preview=target.closest('form').querySelector('.photo-preview'),file=target.files[0];

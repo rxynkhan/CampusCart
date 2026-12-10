@@ -127,3 +127,40 @@ footer strong{font:700 1.9rem/1 "Barlow Condensed",sans-serif}footer p,footer a{
 .bubble{background:#eee9dc;border-radius:12px 12px 12px 2px;padding:8px 13px;max-width:83%}.bubble.mine{align-self:flex-end;background:#e6e3ff;border-radius:12px 12px 2px 12px}
 .bubble p{margin:0}.bubble time{font-size:.72rem;color:#544e59}.chat-main form{border-top:1px solid var(--line);padding-top:12px}.sale-price{margin-top:15px;text-align:left}
 @media(max-width:760px){.seller-hero{align-items:flex-start;flex-wrap:wrap}.seller-numbers{margin-left:0;width:100%}.avatar{width:72px;height:72px;font-size:1.9rem}.settings-layout,.chat-layout{grid-template-columns:1fr}.settings-nav nav{display:flex;gap:8px 16px;flex-wrap:wrap}.chat-sidebar{max-height:30vh;overflow:auto}.bar nav{flex-wrap:wrap}.seller-intro{flex:1}}
+
+/* Listing editor */
+.editor-columns{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,.84fr);gap:clamp(16px,3vw,38px);align-items:start}
+.editor-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.listing-field{min-width:0;margin:0 0 16px}.editor-pair>.listing-field{margin-bottom:12px}
+.word-guide,.editor-submit{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.word-guide{margin-top:4px}.word-guide output{font-size:.83rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.word-guide .over-limit,.field-error{color:#a32329}.field-error{font-size:.85rem;margin:5px 0 0}
+.upload-zone{padding:16px;border:1.5px dashed #968879;background:#f9f6ef;margin-top:5px}
+.upload-zone input{border:0;padding:0;background:transparent;margin:0 0 8px;max-width:100%}
+.upload-zone input::file-selector-button{font:inherit;font-weight:700;background:var(--paper);color:var(--ink);border:1px solid var(--ink);border-radius:2px;padding:8px 10px;cursor:pointer}
+.listing-field.has-error input:not([type=file]),.listing-field.has-error textarea,.listing-field.has-error select,.listing-field.has-error .upload-zone{border:1.5px solid #d8797b;background:#fff1f1}
+.listing-field.has-error .upload-zone:focus-within{outline:2px solid #ab464b;outline-offset:2px}
+.editor-previews,.gallery-thumbs{display:flex;flex-wrap:wrap;gap:10px}
+.editor-thumb{width:92px;height:92px;position:relative}
+.editor-thumb img,.gallery-thumbs img{width:100%;height:100%;object-fit:cover;background:#eee7dc}
+.editor-thumb button{position:absolute;right:2px;top:2px;padding:0;width:28px;height:28px;font-size:1.2rem}
+.editor-thumb small{position:absolute;bottom:0;left:0;background:var(--ink);color:white;padding:1px 6px}
+.editor-submit{justify-content:flex-start;flex-wrap:wrap;align-items:end;margin:14px 0 26px}.editor-submit label{min-width:140px}.editor-status{font-size:.9rem;align-self:center}
+.gallery-main img{display:block;width:100%;aspect-ratio:4/3}.gallery-thumbs{margin-top:9px}.gallery-thumbs button{padding:2px;width:62px;height:56px;border:2px solid transparent;background:var(--white)}.gallery-thumbs button[aria-pressed=true]{border-color:var(--cobalt)}
+.card-pickup{display:block;margin:2px 0 0}.card>a.card-request,.card-request,.request-pickup{display:inline-flex;background:var(--cobalt);color:white;border-color:var(--cobalt)}
+.card .card-request{margin-top:10px;font-size:.82rem}.card .info p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.detail p,.card-pickup,.pickup-note{overflow-wrap:anywhere;white-space:pre-line}
+
+/* Pickup notifications */
+.notice-wrap{position:relative}.bar #pickup-bell{height:40px;width:40px;padding:0;position:relative;background:transparent;border:1px solid #6b6378;border-radius:50%;color:white}
+#pickup-bell:hover,#pickup-bell[aria-expanded=true]{background:var(--plum)}
+#pickup-count{position:absolute;top:-5px;right:-7px;min-width:19px;padding:1px 4px;border:1px solid var(--ink);border-radius:20px;background:var(--orange);color:var(--ink);font:700 .72rem/16px "DM Sans",sans-serif}
+#pickup-inbox{position:absolute;z-index:50;right:0;top:calc(100% + 12px);width:min(365px,92vw);max-height:min(65vh,520px);overflow:auto;overscroll-behavior:contain;background:var(--white);color:var(--ink);border:2px solid var(--ink);border-top:4px solid var(--orange);box-shadow:4px 5px 0 #18152233;padding:15px}
+#pickup-inbox h2{font-size:1.85rem;margin:0 0 8px}.notice-empty{font-size:.9rem}.notice-item{padding:13px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.notice-item strong{display:block;font-size:.94rem;line-height:1.4}.notice-item p{font-size:.9rem;white-space:pre-wrap;margin:.2em 0}.notice-item small{display:block;margin:4px 0}
+.notice-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.notice-actions button,#pickup-more{padding:6px 9px;font-size:.82rem}.notice-actions button[data-action=decline]{color:var(--ink);background:var(--paper)}.notice-actions .inbox-chat{color:var(--cobalt);text-decoration:underline;font-size:.84rem;padding:4px}
+#pickup-alerts{position:fixed;z-index:1070;left:16px;bottom:16px;width:min(365px,calc(100vw - 32px));display:grid;gap:8px;pointer-events:none}
+.pickup-toast{pointer-events:auto;background:var(--white);color:var(--ink);border:2px solid var(--ink);border-left:6px solid var(--orange);box-shadow:3px 4px 0 #18152250;padding:12px 15px}.pickup-toast p{font-size:.92rem;margin:0 0 6px;overflow-wrap:anywhere}.pickup-toast button{padding:4px 8px;font-size:.8rem}
+.bar #userLink{max-width:12ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:900px){.bar{position:relative}.notice-wrap{position:static}#pickup-inbox{right:var(--gutter);top:calc(100% - 2px);width:min(365px,calc(100vw - 2 * var(--gutter)))}}
+@media(max-width:720px){.editor-columns{grid-template-columns:1fr;gap:0}.editor-columns>.panel{margin-bottom:0}.editor-submit{align-items:end}.card .info p{display:none}.bar #userLink{max-width:9ch}}
+@media(max-width:430px){.bar{column-gap:4px}.bar .actions{gap:6px}.bar #pickup-bell{width:32px;height:32px}.bar #userLink{max-width:6ch}.editor-pair{gap:10px}.editor-thumb{width:70px;height:70px}}
+@media(max-width:360px){.bar .brand{font-size:1.35rem}.bar .brand b{width:24px}.bar .header-cta{font-size:.85rem}.bar #userLink{max-width:5ch}.word-guide{gap:4px}}

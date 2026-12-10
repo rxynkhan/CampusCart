@@ -11,14 +11,20 @@ begin
  perform set_config('request.jwt.claim.sub',ident,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',ident,'session_id',ident,'role','authenticated')::text,true);
 end $$;
-create function pg_temp.product(n int) returns jsonb language sql as $$
- select jsonb_build_object('name','Integration check '||n,'description','Temporary test item','category','Books','condition','Good','campus','M9','course','General','semester',1,'pickup','Library entrance','price',4000,'status','Available')
-$$;
+create function pg_temp.product(n int) returns jsonb language plpgsql security definer set search_path='' as $$
+declare person uuid:=auth.uid(); item text:=gen_random_uuid()::text; path text;
+begin
+ if person::text is distinct from '01010000-cc00-4100-8100-000000000001' then raise exception 'Test fixture account required'; end if;
+ path:=campuscart.stage_photo(person,item,gen_random_uuid())->>'path';
+ insert into storage.objects(bucket_id,name,metadata) values('campuscart-listings',path,'{"mimetype":"image/jpeg","size":1200}');
+ perform pg_temp.assert_true(campuscart.photo_ready(person,path),'fixture photo ready');
+ return jsonb_build_object('new_id',item,'photos',jsonb_build_array(path),'name','Integration check '||n,'description','Temporary product for the database test','category','Books','condition','Good','campus','M9','course','General','semester',1,'pickup','Library entrance','price',case when n=1 then 4000 else 1 end,'status','Available');
+end $$;
 insert into auth.users(id,email,raw_user_meta_data,raw_app_meta_data)
  select ('01010000-cc00-4100-8100-'||lpad(n::text,12,'0'))::uuid,'cc-transaction-'||n||'@example.invalid',
  jsonb_build_object('display_name','Transaction test '||n),'{}'::jsonb from generate_series(1,3) n;
 insert into auth.sessions(id,user_id) select id,id from auth.users where id::text like '01010000-cc00-4100-8100-00000000000_';
-insert into campuscart.verified_sessions select id,user_id from auth.sessions where id::text like '01010000-cc00-4100-8100-00000000000_';
+insert into campuscart.usernames select 'qa-'||right(id::text,12),id from auth.sessions where id::text like '01010000-cc00-4100-8100-00000000000_';
 set local role authenticated;
 select pg_temp.use_member(1);
 select public.cc_save_profile('Seller QA','Text visible on the profile','03001234567',false);
@@ -60,7 +66,7 @@ do $$ declare n int;item text; badge text;begin
   end if;
  end loop;
 end $$;
-select pg_temp.assert_true(public.cc_my_earnings()=59123.45,'original and negotiated prices total');
+select pg_temp.assert_true(public.cc_my_earnings()=3137.45,'original and negotiated prices total');
 select pg_temp.use_member(2);
 select pg_temp.assert_true((select count(*)=0 from public.cc_sales),'other users cannot fetch sale amounts');
 select pg_temp.assert_true((public.cc_state()->'orders'->0->'lines'->0->>'price')::numeric=3123.45,'buyer sees agreed pickup price');
