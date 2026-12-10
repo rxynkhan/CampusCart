@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Shopping cart | CampusCart</title>
+    <link rel="stylesheet" href="../assets/site.css">
+  </head>
+  <body data-page="cart">
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <div class="bar">
+        <a class="brand" href="index.html">
+          <b aria-hidden="true">C</b> CampusCart<span>.</span>
+        </a>
+        <nav aria-label="Main navigation">
+          <a href="index.html">Home</a>
+          <a href="products.html">Marketplace</a>
+          <a href="cart.html" aria-current="page">Cart</a>
+          <a href="login.html">Login</a>
+          <a href="contact.html">Contact</a>
+        </nav>
+        <a class="outline" href="register.html">Register</a>
+      </div>
+    </header>
+    <main id="main">
+      <a class="back" href="index.html">← Home</a>
+      <h1>Shopping cart</h1>
+      <p>Sample basket for campus pickup.</p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Quantity</th>
+              <th>Price</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Calculus textbook</td>
+              <td>
+                <input aria-label="Sample quantity" type="number" min="1" max="1" value="1">
+              </td>
+              <td>Rs 1,450</td>
+              <td>
+                <button disabled>Remove</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>Total · Rs 1,450</h2>
+      <a class="btn" href="checkout.html">Continue to checkout</a>
+    </main>
+    <footer>
+      <div>
+        <strong>CampusCart.</strong>
+        <p>HTML &amp; CSS course edition · Iqra University student project</p>
+      </div>
+      <nav aria-label="More pages">
+        <a href="register.html">Register</a>
+        <a href="confirmation.html">Orders</a>
+        <a href="admin.html">Admin</a>
+        <a href="index.html">Logout</a>
+        <a href="../index.html">Interactive edition</a>
+      </nav>
+    </footer>
+  </body>
+</html>
