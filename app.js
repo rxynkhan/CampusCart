@@ -2,7 +2,12 @@
 // One browser holds the classroom dataset. Every action reads the latest saved copy.
 const key = 'campuscart.v1';
 const blank = {items:seed,users:[],saved:{},carts:{},orders:[],requests:[],reports:[]};
-const read = () => JSON.parse(localStorage.getItem(key) || JSON.stringify(blank));
+function read(){
+ const data=JSON.parse(localStorage.getItem(key) || JSON.stringify(blank));
+ const oldGuest=data.users.find(person=>person.id==='demo'&&person.name==='Demo student');
+ if(oldGuest)oldGuest.name='CampusCart guest';
+ return data;
+}
 const user = () => sessionStorage.getItem('campuscart.user') || '';
 const page = document.body.dataset.page;
 const app = document.querySelector('#app');
@@ -68,7 +73,7 @@ function render(){
  if(['sell','account','wishlist','cart','checkout','confirmation'].includes(page)&&!requireLogin())return;
  switch(page){
  case 'products':
-  app.innerHTML='<form class="filters">'+textField('q','Search',params.get('q')||'','type="search" maxlength="100"')+choices('category','Category',['All',...categories])+choices('campus','Campus',['All',...campuses])+choices('course','Course',['All',...courses])+choices('semester','Semester',['All',1,2,3,4,5,6,7,8])+'</form><div id="results"></div>';
+  app.innerHTML='<form class="filters">'+textField('q','Search',params.get('q')||'','type="search" maxlength="100"')+choices('category','Category',['All',...categories],params.get('category'))+choices('campus','Campus',['All',...campuses])+choices('course','Course',['All',...courses])+choices('semester','Semester',['All',1,2,3,4,5,6,7,8])+'</form><div id="results"></div>';
   app.querySelector('form').oninput=filterProducts;app.querySelector('form').onsubmit=e=>{e.preventDefault();filterProducts();};filterProducts();break;
  case 'listing':
   if(!current){app.innerHTML=empty('This listing is unavailable.')+link('products','Browse listings');break;}
@@ -76,19 +81,19 @@ function render(){
   app.innerHTML='<div class="detail"><img src="'+imageSource(p)+'" alt="'+esc(p.name)+'"><section><small>'+esc(p.category)+' · '+esc(p.condition)+'</small><h2>'+esc(p.name)+'</h2><strong>'+cash(p.price)+'</strong><p>'+esc(p.description)+'</p><p>'+esc(p.course)+' · Semester '+esc(p.semester)+' · '+esc(p.status)+'</p><p>Pickup with '+esc(p.seller)+' at '+esc(p.pickup)+', '+esc(p.campus)+' Campus.</p><div class="buttons">'+(p.owner===me?link('sell','Edit listing',p.id):(p.status==='Available'?(cart.some(x=>x.id===id)?link('cart','View cart'):button('cart','Add to cart',id)):'')+button('wish',(data.saved[me]||[]).includes(id)?'Unsave':'Save listing',id))+'</div></section></div>'+panel('<details><summary>Report this listing</summary>'+form('report',choices('reason','Reason',['Misleading listing','Inappropriate item','Duplicate listing']),'Submit report')+'</details>');}break;
  case 'login':case 'register':{
   const reg=page==='register';
-  app.innerHTML=panel('<p>Classroom demo. Use a made-up alias, ID and practice password. Accounts and purchases stay in this browser.</p>'+form(page,(reg?textField('name','Display name'):'')+textField('student','Practice student ID','','required minlength="3" maxlength="40" autocomplete="off" placeholder="DEMO-001"')+textField('password','Practice password','','type="password" required minlength="6" maxlength="80" autocomplete="off"')+(reg?'<label>Simulated student card check<select name="verify"><option>Use sample student card</option><option>Choose a mock image</option></select></label><label>Mock image (only for the second option)<input type="file" name="card" accept="image/*"></label><small>Use a fictional card. The image is never saved.</small>':''),reg?'Create demo account':'Log in')+'<div class="buttons">'+button('guest','Use a demo account')+'<a href="'+(reg?'login':'register')+'.html'+esc(location.search)+'">'+(reg?'Log in instead':'Create an account')+'</a></div>');break;}
+  app.innerHTML=panel('<p>Your account and pickup records stay in this browser. Choose a password just for CampusCart.</p>'+form(page,(reg?textField('name','Display name'):'')+textField('student','Student ID','','required minlength="3" maxlength="40" autocomplete="off" placeholder="Your student ID"')+textField('password','CampusCart password','','type="password" required minlength="6" maxlength="80" autocomplete="off"')+(reg?'<label>Student card preview<select name="verify"><option>Continue without an image</option><option>Choose an image</option></select></label><label>Card preview image (optional)<input type="file" name="card" accept="image/*"></label><small>Use a non-personal image. It stays on this device and is discarded after registration.</small>':''),reg?'Create account':'Log in')+'<div class="buttons">'+'<a href="#quick-access">Continue with your name</a>'+'<a href="'+(reg?'login':'register')+'.html'+esc(location.search)+'">'+(reg?'Log in instead':'Create an account')+'</a></div>')+panel('<h2 id="quick-access">Quick access</h2>'+form('quick',textField('name','Your name'),'Continue'));break;}
  case 'sell':{
   const p=id?mine.find(x=>x.id===id):{};
   if(!p){app.innerHTML=empty('This listing is unavailable for editing.');break;}
-  app.innerHTML=panel(form('sell',textField('name','Item name',p.name)+textField('description','Short description',p.description,'required maxlength="260"')+textField('price','Price (PKR)',p.price,'type="number" required min="1" max="1000000" step="1"')+choices('category','Category',categories,p.category)+choices('condition','Condition',['Good','Like new','New','Fair'],p.condition)+choices('campus','Campus',campuses,p.campus)+choices('course','Course',courses,p.course)+choices('semester','Semester',[1,2,3,4,5,6,7,8],p.semester)+choices('pickup','Pickup point',pickupFields,p.pickup)+choices('status','Status',['Available','Reserved','Sold'],p.status)+'<label>Listing image (optional)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><small>A category illustration is used when no image is supplied.</small>',id?'Save changes':'Publish listing'));break;}
+  app.innerHTML=panel(form('sell',textField('name','Item name',p.name)+textField('description','Short description',p.description,'required maxlength="260"')+textField('price','Price (PKR)',p.price,'type="number" required min="1" max="1000000" step="1"')+choices('category','Category',categories,p.category)+choices('condition','Condition',['Good','Like new','New','Fair'],p.condition)+choices('campus','Campus',campuses,p.campus)+choices('course','Course',courses,p.course)+choices('semester','Semester',[1,2,3,4,5,6,7,8],p.semester)+choices('pickup','Pickup point',pickupFields,p.pickup)+choices('status','Status',['Available','Reserved','Sold'],p.status)+'<label>Listing image (optional)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><small>A category photo is used when no image is supplied.</small>',id?'Save changes':'Publish listing'));break;}
  case 'wanted':
-  app.innerHTML=panel(me?form('wanted',textField('name','What are you looking for?')+choices('campus','Pickup campus',campuses),'Post request'):link('login','Log in to post a request'))+'<h2>Student requests</h2>'+((data.requests.length?data.requests:[{name:'Looking for a first-semester physics textbook',campus:'M9',seller:'Sample student'}]).map(x=>panel('<strong>'+esc(x.name)+'</strong><p>'+esc(x.seller)+' · '+esc(x.campus)+' Campus</p>'+(x.owner===me?button('resolve','Close request',x.id):''))).join(''));break;
+  app.innerHTML=panel(me?form('wanted',textField('name','What are you looking for?')+choices('campus','Pickup campus',campuses),'Post request'):link('login','Log in to post a request'))+'<h2>Student requests</h2>'+(data.requests.map(x=>panel('<strong>'+esc(x.name)+'</strong><p>'+esc(x.seller)+' · '+esc(x.campus)+' Campus</p>'+(x.owner===me?button('resolve','Close request',x.id):''))).join('')||empty('No open requests yet.'));break;
  case 'wishlist':app.innerHTML=cards(visible.filter(x=>(data.saved[me]||[]).includes(x.id)));break;
- case 'account':app.innerHTML=panel('<h2>'+esc(account?.name)+'</h2><p>Student verification simulated · browser demo</p><div class="buttons">'+link('sell','Post a listing')+button('logout','Log out')+'</div>')+'<h2>My listings</h2>'+(mine.length?mine.map(x=>panel('<strong>'+esc(x.name)+'</strong><p>'+esc(x.status)+(x.hidden?' · Hidden by demo moderator':'')+'</p><div class="buttons">'+link('sell','Edit',x.id)+button('delete','Delete listing',x.id)+'</div>')).join(''):empty('Your listings will appear here.'))+'<h2>Order history</h2>'+(data.orders.filter(o=>o.owner===me).map(orderView).join('')||empty('No pickups booked yet.'));break;
+ case 'account':app.innerHTML=panel('<h2>'+esc(account?.name)+'</h2><p>CampusCart account · stored on this device</p><div class="buttons">'+link('sell','Post a listing')+button('logout','Log out')+'</div>')+'<h2>My listings</h2>'+(mine.length?mine.map(x=>panel('<strong>'+esc(x.name)+'</strong><p>'+esc(x.status)+(x.hidden?' · Hidden by moderator':'')+'</p><div class="buttons">'+link('sell','Edit',x.id)+button('delete','Delete listing',x.id)+'</div>')).join(''):empty('Your listings will appear here.'))+'<h2>Order history</h2>'+(data.orders.filter(o=>o.owner===me).map(orderView).join('')||empty('No pickups booked yet.'));break;
  case 'cart':app.innerHTML=cart.length?panel(cart.map(x=>'<div class="row"><div><strong>'+esc(x.name)+'</strong><p>Quantity 1 · '+cash(x.price)+'</p></div>'+button('remove','Remove',x.id)+'</div>').join('')+'<h2>Total · '+cash(total)+'</h2>'+link('checkout','Continue to checkout')):empty('Your cart is empty. Each second-hand listing has one unit.')+link('products','Browse listings');break;
- case 'checkout':app.innerHTML=cart.length?panel('<h2>Order summary</h2>'+cart.map(x=>'<p>'+esc(x.name)+' · '+esc(x.pickup)+' · '+cash(x.price)+'</p>').join('')+'<strong>Total · '+cash(total)+'</strong>'+form('checkout',textField('buyer','Pickup name',account?.name)+'<fieldset><legend>Payment at pickup (demo)</legend><label><input type="radio" name="method" value="Cash at pickup" checked> Cash</label><label><input type="radio" name="method" value="Transfer at pickup"> Transfer</label></fieldset>','Confirm demo pickup')):empty('No available items in your cart.');break;
- case 'confirmation':{const o=data.orders.find(x=>x.owner===me&&x.id===id);app.innerHTML=o?'<p>Your demo pickup is booked for '+esc(o.buyer)+'.</p>'+orderView(o)+link('account','View order history'):empty('No matching pickup in this account.');break;}
- case 'admin':app.innerHTML=panel('<p>This open classroom panel moderates this browser’s sample data.</p>')+'<h2>Reported listings</h2>'+(data.reports.map(r=>{const p=data.items.find(x=>x.id===r.item);return panel('<strong>'+esc(p?.name||'Deleted listing')+'</strong><p>'+esc(r.reason)+' · '+esc(r.status)+'</p>'+(r.status==='Pending'?'<div class="buttons">'+button('dismiss','Dismiss report',r.id)+(p?button('hide','Hide listing',r.id):'')+'</div>':''));}).join('')||empty('No reports to review.'));break;
+ case 'checkout':app.innerHTML=cart.length?panel('<h2>Order summary</h2>'+cart.map(x=>'<p>'+esc(x.name)+' · '+esc(x.pickup)+' · '+cash(x.price)+'</p>').join('')+'<strong>Total · '+cash(total)+'</strong>'+form('checkout',textField('buyer','Pickup name',account?.name)+'<fieldset><legend>Payment at pickup</legend><label><input type="radio" name="method" value="Cash at pickup" checked> Cash</label><label><input type="radio" name="method" value="Transfer at pickup"> Transfer</label></fieldset>','Confirm pickup')):empty('No available items in your cart.');break;
+ case 'confirmation':{const o=data.orders.find(x=>x.owner===me&&x.id===id);app.innerHTML=o?'<p>Pickup recorded for '+esc(o.buyer)+'.</p>'+orderView(o)+link('account','View order history'):empty('No matching pickup in this account.');break;}
+ case 'admin':app.innerHTML=panel('<p>Review reports saved in this browser.</p>')+'<h2>Reported listings</h2>'+(data.reports.map(r=>{const p=data.items.find(x=>x.id===r.item);return panel('<strong>'+esc(p?.name||'Deleted listing')+'</strong><p>'+esc(r.reason)+' · '+esc(r.status)+'</p>'+(r.status==='Pending'?'<div class="buttons">'+button('dismiss','Dismiss report',r.id)+(p?button('hide','Hide listing',r.id):'')+'</div>':''));}).join('')||empty('No reports to review.'));break;
  }
 }
 async function digest(value){
@@ -105,18 +110,23 @@ async function picture(file){
 async function submit(type,f){
  const get=k=>String(f.get(k)||'').trim();
  const me=user();
+ if(type==='quick'){
+  const name=get('name');if(!name)throw Error('Enter your name.');
+  const data=read();const account={id:uid(),name};
+  data.users.push(account);save(data);sessionStorage.setItem('campuscart.user',account.id);afterLogin();return;
+ }
  if(type==='register'||type==='login'){
   const student=get('student').toLowerCase();
-  if(student.length<3)throw Error('Enter at least three characters for your practice ID.');
+  if(student.length<3)throw Error('Enter at least three characters for your student ID.');
   const password=String(f.get('password'));
   let account=read().users.find(x=>x.student===student);
   if(type==='register'){
    if(!get('name'))throw Error('Enter a display name.');
-   if(account)throw Error('This practice ID already exists.');
-   if(get('verify')==='Choose a mock image'&&!f.get('card')?.type.startsWith('image/'))throw Error('Choose a mock image or use the sample card.');
+   if(account)throw Error('This student ID already exists.');
+   if(get('verify')==='Choose an image'&&!f.get('card')?.type.startsWith('image/'))throw Error('Choose an image or continue without an image.');
    const salt=uid();account={id:uid(),student,name:get('name'),salt,hash:await digest(salt+password)};
-   const data=read();if(data.users.some(x=>x.student===student))throw Error('This practice ID already exists.');data.users.push(account);save(data);
-  }else if(!account?.hash||account.hash!==await digest(account.salt+password))throw Error('Practice ID or password does not match.');
+   const data=read();if(data.users.some(x=>x.student===student))throw Error('This student ID already exists.');data.users.push(account);save(data);
+  }else if(!account?.hash||account.hash!==await digest(account.salt+password))throw Error('Student ID or password does not match.');
   sessionStorage.setItem('campuscart.user',account.id);afterLogin();return;
  }
  if(!requireLogin())return;
@@ -140,14 +150,10 @@ async function submit(type,f){
   const order={id:uid(),date:new Date().toISOString().slice(0,10),owner:me,buyer:get('buyer'),method:get('method'),lines:lines.map(x=>({...x,image:undefined})),total:lines.reduce((s,x)=>s+x.price,0)};
   lines.forEach(x=>x.status='Reserved');data.orders.unshift(order);data.carts[me]=[];save(data);location.href=url('confirmation',order.id);return;}
  }
- save(data);render();notify(type==='report'?'Report sent to the demo moderator.':'Request posted.');
+ save(data);render();notify(type==='report'?'Report sent for review.':'Request posted.');
 }
 function act(action,id){
  const data=read(),me=user();
- if(action==='guest'){
-  let a=data.users.find(x=>x.id==='demo');if(!a){a={id:'demo',name:'Demo student'};data.users.push(a);save(data);}
-  sessionStorage.setItem('campuscart.user',a.id);afterLogin();return;
- }
  if(action==='logout'){sessionStorage.removeItem('campuscart.user');location.href='index.html';return;}
  if(!['dismiss','hide'].includes(action)&&!requireLogin())return;
  const item=data.items.find(x=>x.id===id);let msg='';
