@@ -101,3 +101,29 @@ footer strong{font:700 1.9rem/1 "Barlow Condensed",sans-serif}footer p,footer a{
   .bar .actions{margin:0;gap:9px;flex-wrap:nowrap}.bar nav{grid-column:1/-1}
   .bar .header-cta{padding:.52em .65em}.brand{gap:6px}
 }
+
+/* Account, seller profiles and private conversations */
+[hidden]{display:none!important}
+.seller-hero,.settings-nav,.chat-heading{background:#e9e6ff}
+.seller-hero{display:flex;align-items:center;gap:clamp(16px,3vw,42px);padding:clamp(20px,4vw,50px);border-block:3px solid var(--ink);margin:24px 0 40px}
+.avatar{width:104px;height:104px;flex:0 0 auto;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:var(--cobalt);color:white;font:700 2.5rem "Barlow Condensed",sans-serif}
+.avatar img{width:100%;height:100%;object-fit:cover}.seller-intro{min-width:0}.seller-intro h2{margin:.15em 0}.bio,.bubble p{white-space:pre-wrap;overflow-wrap:anywhere}
+.badge{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:3px 12px;font-size:.83rem;font-weight:700}
+.level-bronze{background:#f6d5b6;color:#603716}.level-silver{background:#ebeff4;color:#354052}.level-gold{background:#f9db74;color:#4c3700}
+.seller-numbers{margin-left:auto;display:flex;flex-wrap:wrap;gap:24px}.seller-numbers b,.seller-numbers span{display:block}.seller-numbers b{font:700 2.1rem "Barlow Condensed",sans-serif}
+.settings-layout,.chat-layout{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,2.8fr);gap:24px;align-items:start;margin:24px 0}
+.settings-nav{padding:24px;display:grid;gap:12px;border-top:3px solid var(--ink)}.settings-nav strong{font-size:1.4rem}.settings-nav nav{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px}
+.settings-section{scroll-margin-top:24px}.settings-section h2,.chat-sidebar h2,.chat-heading h2,.settings-block h2{margin-top:0}
+.settings-section .stack,.settings-block .stack{max-width:620px}.settings-block{max-width:740px}.settings-section details{margin-top:14px}
+.checkline,.sale-price label:has(input[type=radio]){display:flex;align-items:center;gap:10px}.checkline input,.sale-price input[type=radio]{width:1.1rem;height:1.1rem;flex:none}.danger{background:#8b2d28}
+.strength{display:flex;align-items:center;gap:10px}.strength meter{width:min(170px,60%);height:.8rem}.strength[data-score="1"]{color:#9b3220}.strength[data-score="2"]{color:#8a5a00}.strength[data-score="3"]{color:#226641}
+.question-set,.sale-price{display:grid;gap:10px;min-width:0}.question-set p{font-size:.88rem}.question-set legend,.sale-price legend{font-weight:700}
+.method-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}.method-tabs button[aria-pressed=false]{background:var(--white);color:var(--ink);border:1px solid var(--ink)}
+.recovery-code{font:700 clamp(.9rem,2.6vw,1.18rem) monospace;letter-spacing:.04em;background:#e9e6ff;padding:14px 6px;color:var(--ink);overflow-wrap:anywhere;user-select:all}
+.avatar-preview{max-width:140px;aspect-ratio:1;object-fit:cover;border-radius:50%}
+.chat-sidebar,.chat-main{padding:clamp(15px,2.5vw,30px);margin:0}.inbox-item{display:grid;gap:3px;padding:12px 8px;border-bottom:1px solid var(--line);text-decoration:none}.inbox-item[aria-current=page]{border-left:4px solid var(--cobalt);background:#eeebff}
+.chat-heading{display:flex;justify-content:space-between;gap:18px;align-items:center;padding:15px}.chat-heading h2{font-size:2rem;margin-bottom:5px}
+.chat-log{min-height:170px;max-height:52vh;overflow:auto;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:16px 0}.chat-empty{margin:auto;color:var(--muted)}
+.bubble{background:#eee9dc;border-radius:12px 12px 12px 2px;padding:8px 13px;max-width:83%}.bubble.mine{align-self:flex-end;background:#e6e3ff;border-radius:12px 12px 2px 12px}
+.bubble p{margin:0}.bubble time{font-size:.72rem;color:#544e59}.chat-main form{border-top:1px solid var(--line);padding-top:12px}.sale-price{margin-top:15px;text-align:left}
+@media(max-width:760px){.seller-hero{align-items:flex-start;flex-wrap:wrap}.seller-numbers{margin-left:0;width:100%}.avatar{width:72px;height:72px;font-size:1.9rem}.settings-layout,.chat-layout{grid-template-columns:1fr}.settings-nav nav{display:flex;gap:8px 16px;flex-wrap:wrap}.chat-sidebar{max-height:30vh;overflow:auto}.bar nav{flex-wrap:wrap}.seller-intro{flex:1}}

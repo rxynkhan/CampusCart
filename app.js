@@ -32,7 +32,7 @@ const detailsAttrs = line => 'data-order="'+escaped(line.order)+'"';
 const owned = () => model.items.filter(p=>p.mine);
 const isOpen = line => ['Requested','Accepted'].includes(line.status);
 const when = iso => new Intl.DateTimeFormat('en-GB',{dateStyle:'medium'}).format(new Date(iso));
-const passwordRequirements = 'at least 8 characters, including an uppercase letter, a lowercase letter, and a number.';
+const passwordRequirements = 'at least 8 characters with an uppercase letter, a number and a symbol (such as ! or #).';
 const passwordGuide = 'Use '+passwordRequirements;
 
 function passwordField(key, label, creating, hintId) {
@@ -44,7 +44,7 @@ function passwordField(key, label, creating, hintId) {
 
 function validateNewPassword(password) {
   if (Array.from(password).length < 8 || !/\p{Lu}/u.test(password) ||
-      !/\p{Ll}/u.test(password) || !/\p{Nd}/u.test(password)) throw Error(passwordGuide);
+      !/[\p{P}\p{S}]/u.test(password) || !/\p{Nd}/u.test(password)) throw Error(passwordGuide);
   if (new TextEncoder().encode(password).length > 72) throw Error('This password exceeds the 72-byte limit. Choose a shorter password.');
 }
 
@@ -66,7 +66,7 @@ const change = (op,p={}) => rpc('cc_act',{op,p});
 
 function returnPath() {
   const raw=params.get('next') || 'account.html';
-  if (!/^(?:index|listing|sell|wanted|wishlist|cart|checkout|account|products)\.html(?:\?[^#]*)?$/.test(raw)) return 'account.html';
+  if (!/^(?:index|listing|sell|wanted|wishlist|cart|checkout|account|products|settings|messages|profile)\.html(?:\?[^#]*)?$/.test(raw)) return 'account.html';
   const u=new URL(raw,location.href);
   return u.origin===location.origin ? u.pathname.split('/').pop()+u.search : 'account.html';
 }
@@ -147,13 +147,15 @@ function authPage() {
   if(model.user) return panel('<h2>'+escaped(model.user.name)+'</h2><p>You are signed in.</p><div class="buttons">'+link('account','My account')+button('logout','Log out')+'</div>');
   const register=page==='register';
   const next=params.has('next')?'?next='+encodeURIComponent(returnPath()):'';
-  const alt='<a href="'+(register?'login':'register')+'.html'+next+'">'+(register?'Already registered? Log in':'Create an account')+'</a>';
+  const alt='<a href="'+(register?'login':'register')+'.html'+next+'">'+(register?'Already registered? Log in':'Create an account')+'</a>'+(register?'':' · <a href="forgot.html">Forgot password?</a>');
   const fields=(register?input('name','Display name','','required maxlength="60" autocomplete="nickname"'):'')+
-    input('student','CampusCart username or student ID','','required minlength="3" maxlength="40" pattern="[A-Za-z0-9_.\\-]{3,40}" autocomplete="username" autocapitalize="none"')+
+    input('student','CampusCart username or student ID','','required minlength="3" maxlength="40" autocomplete="username" autocapitalize="none"')+
+    input('email',register?'Email address':'Email address (for email-verified accounts)','','type="email" maxlength="254" autocomplete="email" '+(register?'required':''))+
+    (register?'':'<small>Already had a CampusCart account before email verification? Leave the email field empty.</small>')+
     passwordField('password','CampusCart password',register,'password-hint')+
-    (register?'<details><summary>Preview a student card (optional)</summary><label>Local image preview<input type="file" name="card" accept="image/jpeg,image/png,image/webp"></label><p class="note">This preview stays on your device. CampusCart does not verify university enrollment.</p><img class="photo-preview" alt="Your local card preview" hidden></details>':'');
-  return '<div class="auth-pair">'+panel('<h2>'+(register?'Join CampusCart':'Welcome back')+'</h2><p>'+(register?'Choose a CampusCart-only password. Your display name appears on your listings.':'Sign in to see your listings and pickups on any device.')+'</p>'+form(page,fields,register?'Create account':'Log in')+'<p>'+alt+'</p>')+
-    '<section class="panel quick-panel"><h2>Quick access</h2><p>Use your name for this tab. Create a regular account for access from another device.</p>'+form('quick',input('name','Your name','','required maxlength="60" autocomplete="nickname"'),'Continue')+'</section></div>';
+    (register?Market.strength('password')+Market.questionFields():'');
+  return '<div class="auth-pair">'+panel('<h2>'+(register?'Join CampusCart':'Welcome back')+'</h2><p>'+(register?'Use an email address you can open. Choose a username for signing in and for account recovery.':'Sign in to see your listings, conversations and pickups.')+'</p>'+form(page,fields,register?'Create account':'Log in','novalidate')+'<p>'+alt+'</p>')+
+    '<section class="panel quick-panel"><h2>Browse as a guest</h2><p>Look through student listings and buying guides.</p>'+link('products','Browse marketplace')+'</section></div>';
 }
 
 function listingPage() {
@@ -166,7 +168,8 @@ function listingPage() {
     button(saved?'unsave':'save',saved?'Remove from saved':'Save listing',id);
   return '<div class="detail">'+photoTag(p)+'<section><small>'+escaped(p.category)+' / '+escaped(p.condition)+'</small><h2>'+escaped(p.name)+'</h2><strong>'+cash(p.price)+'</strong><p>'+escaped(p.description)+'</p><dl>'+
     [['Listed by',p.seller],['Campus',p.campus],['Pickup point',p.pickup],['Course',p.course+' · Semester '+p.semester],['Availability',p.status]].map(([k,v])=>'<dt>'+k+'</dt><dd>'+escaped(v)+'</dd>').join('')+
-    '</dl><div class="buttons">'+actions+'</div></section></div>'+
+    '</dl><div class="buttons">'+link('profile','Seller profile',p.seller_id)+actions+
+      (p.mine?Market.soldButton(p):(['Available','Reserved'].includes(p.status)?button('start-chat','Message seller',p.id):''))+'</div></section></div>'+
     (p.mine?'':panel('<details><summary>Report this listing</summary>'+form('report',select('reason','Reason',reportReasons),'Send report')+'</details>'));
 }
 function sellPage() {
@@ -175,7 +178,7 @@ function sellPage() {
   const fields=input('name','Item name',p.name)+'<label>Description<textarea name="description" required maxlength="350">'+escaped(p.description)+'</textarea></label>'+
     input('price','Price (PKR)',p.price,'type="number" min="1" max="1000000" step="1" required')+select('category','Category',categories,p.category)+
     select('condition','Condition',conditions,p.condition)+select('campus','Campus',campuses,p.campus)+select('course','Course',courses,p.course)+
-    select('semester','Semester',semesters,p.semester)+select('pickup','Pickup point',pickups,p.pickup)+select('status','Availability',['Available','Reserved','Sold','Inactive'],p.status)+'<small>Choose Inactive to take the item off the marketplace. Choose Available to list it again.</small>'+
+    select('semester','Semester',semesters,p.semester)+select('pickup','Pickup point',pickups,p.pickup)+select('status','Availability',(p.status==='Sold'?['Sold']:['Available','Reserved','Inactive']),p.status)+'<small>Choose Inactive to take the item off the marketplace. Choose Available to list it again.</small>'+
     '<label>Item photograph<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><small>Use a photo of your item. A category photograph is used if you leave this blank.</small><img class="photo-preview" alt="Selected item photograph" hidden>';
   return panel(form('sell',fields,id?'Save changes':'Publish listing','data-revision="'+(p.revision||0)+'"'));
 }
@@ -208,7 +211,7 @@ function lineView(l,seller=false) {
   const notes=(l.notes||[]).map(n=>'<div class="thread"><strong>'+escaped(n.author)+'</strong><p>'+escaped(n.body)+'</p></div>').join('');
   let actions='';
   if(isOpen(l)){
-    if(seller) actions+=l.status==='Requested'?button('accept','Accept pickup',l.id,attrs):button('complete','Mark collected',l.id,attrs);
+    if(seller) actions+=l.status==='Requested'?button('accept','Accept pickup',l.id,attrs):button('mark-sold','Mark as sold',l.id,attrs);
     actions+=button('cancel','Cancel pickup',l.id,attrs);
   }
   return '<section class="orderline"><span class="status">'+escaped(l.status)+'</span><h3>'+escaped(l.name)+'</h3><p>'+cash(l.price)+' · '+escaped(l.campus)+' Campus · '+escaped(l.pickup)+'</p><p>'+(seller?'Buyer: '+escaped(l.buyer):'Seller: '+escaped(l.seller))+'</p><div class="buttons">'+actions+'</div><details><summary>Pickup messages ('+(l.notes?.length||0)+')</summary>'+notes+
@@ -220,28 +223,33 @@ function orderView(o) {
 }
 function accountPage() {
   const user=model.user;
-  const passwordSettings=user.quick?'':panel('<details><summary>Change password</summary>'+
-    form('change-password',input('current','Current password','','required type="password" autocomplete="current-password"')+
-      passwordField('newPassword','New password',true,'new-password-hint'),'Save new password')+'</details>');
-  return panel('<h2>'+escaped(user.name)+'</h2><p>'+(user.quick?'Quick access in this tab':'CampusCart member')+'</p><div class="account-menu">'+link('sell','Sell an item')+button('retry','Refresh pickups')+button('logout','Log out')+(user.staff?button('moderation','Admin panel'):'')+'</div>')+
-    (user.staff?'<div id="staffQueue"></div>':'')+passwordSettings+
-    '<h2>My listings</h2>'+(owned().length?owned().map(p=>'<div class="row"><div><strong>'+escaped(p.name)+'</strong><p>'+escaped(p.status)+(p.hidden?' · Hidden from the marketplace':'')+'</p></div><div class="buttons">'+(p.locked?'<a href="#incoming">View pickup</a>':link('sell','Edit',p.id)+button('delete','Delete listing',p.id))+'</div></div>').join(''):empty('No listings yet','Publish an item to make it visible to other students.'))+
+  return panel('<h2>'+escaped(user.name)+'</h2><p>'+(user.quick?'Quick access in this tab':'CampusCart member')+'</p><div class="account-menu">'+link('profile','View my profile',user.id)+link('settings','Account settings')+link('messages','Messages')+link('sell','Sell an item')+button('retry','Refresh pickups')+button('logout','Log out')+(user.staff?button('moderation','Admin panel'):'')+'</div>')+
+    (user.staff?'<div id="staffQueue"></div>':'')+
+    '<h2>My listings</h2>'+(owned().length?owned().map(p=>'<div class="row"><div><strong>'+escaped(p.name)+'</strong><p>'+escaped(p.status)+(p.hidden?' · Hidden from the marketplace':'')+'</p></div><div class="buttons">'+(p.locked?'<a href="#incoming">View pickup</a>':link('sell','Edit',p.id)+Market.soldButton(p)+button('delete','Delete listing',p.id))+'</div></div>').join(''):empty('No listings yet','Publish an item to make it visible to other students.'))+
     '<h2 id="incoming">Incoming pickups</h2>'+(model.sales.length?model.sales.map(l=>panel(lineView(l,true))).join(''):empty('No incoming requests','Your buyers’ pickup requests will appear here.'))+
     '<h2>My pickup history</h2>'+(model.orders.length?model.orders.map(orderView).join(''):empty('No pickup requests yet','Your reservations and seller messages will appear here.'));
 }
 
-function render() {
+async function render() {
   const me=model.user, u=document.getElementById('userLink');
   u.textContent=me?me.name:'Log in';u.href=me?'account.html':'login.html';
+  if(me && me.status!=='active'){
+    if(app){app.innerHTML=Market.inactiveView();return;}
+    location.replace('settings.html');return;
+  }
   if(page==='index'){
     coverListings();
     images();return;
   }
   if(!app)return;
-  if(['cart','wishlist','checkout','sell','account','confirmation'].includes(page)&&!me){
-    app.innerHTML=panel('<h2>Sign in to continue</h2><p>Use your account or enter your name for quick access.</p><a class="btn" href="'+loginURL()+'">Continue to login</a>');return;
+  if(['cart','wishlist','checkout','sell','account','confirmation','settings','messages'].includes(page)&&!me){
+    app.innerHTML=panel('<h2>Sign in to continue</h2><p>Log in with your CampusCart account.</p><a class="btn" href="'+loginURL()+'">Continue to login</a>');return;
   }
   switch(page) {
+    case 'profile':await Market.profilePage();break;
+    case 'settings':await Market.settingsPage();break;
+    case 'messages':await Market.messagesPage();break;
+    case 'forgot':app.innerHTML=Market.forgotPage();break;
     case 'products':
       app.innerHTML='<form class="filters">'+input('q','Search',params.get('q')||'','type="search" maxlength="100"')+
         select('category','Category',['All',...categories],params.get('category'))+select('campus','Campus',['All',...campuses],params.get('campus'))+select('course','Course',['All',...courses],params.get('course'))+select('semester','Semester',['All',...semesters],params.get('semester'))+'</form><section id="results"></section>';
@@ -260,10 +268,14 @@ function render() {
 }
 async function refresh() {
   const sequence=++readNumber;
-  const result=await rpc('cc_state');
+  let result;
+  try{result=await rpc('cc_state');}catch(error){
+    if(!/session has expired/i.test(error.message))throw error;
+    await cloud.auth.signOut({scope:'local'});result=await rpc('cc_state');
+  }
   if(sequence!==readNumber)return;
   model=result;
-  render();
+  await render();
 }
 
 async function digest(value) {
@@ -293,22 +305,35 @@ function exportLegacy(data,person) {
 }
 
 async function authenticate(type,values) {
-  const quick=type==='quick';
-  const handle=quick?'guest-'+crypto.randomUUID().replaceAll('-',''):String(values.get('student')).trim().toLowerCase();
-  const password=quick?crypto.randomUUID()+'Aa7':String(values.get('password'));
+  const handle=String(values.get('student')||'').trim().toLowerCase(), password=String(values.get('password')||'');
+  const email=String(values.get('email')||'').trim().toLowerCase(),register=type==='register';
   if(!/^[a-z0-9][a-z0-9_.-]{2,39}$/.test(handle))throw Error('Start your username with a letter or number. Use 3 to 40 characters.');
-  if(type!=='login'){
-    validateNewPassword(password);
-    const name=String(values.get('name')||'').trim();
-    if(!name)throw Error('Enter the name you want other students to see.');
-    const response=await fetch(PROJECT_URL+'/functions/v1/campuscart-access',{method:'POST',
-      headers:{apikey:PUBLIC_KEY,'Content-Type':'application/json'},body:JSON.stringify({handle,password,name,quick})});
-    if(!response.ok){const result=await response.json().catch(()=>({}));throw Error(result.error||'Account creation failed. Try again.');}
+  if(!password)throw Error('Enter your password.');
+  if(!register && !email){
+    const legacy=(await digest('campuscart:'+handle))+'@accounts.campuscart.invalid';
+    const {error}=await cloud.auth.signInWithPassword({email:legacy,password});if(error)throw Error(humanError(error));
+  }else{
+    if(!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)||email.endsWith('.invalid'))throw Error('Enter a valid email address, such as name@gmail.com.');
+    const name=String(values.get('name')||'').trim(),proof=register?Market.readQuestions(values):{};
+    if(register){validateNewPassword(password);if(!name||name.length>60)throw Error('Enter a display name of up to 60 characters.');}
+    const temp=supabase.createClient(PROJECT_URL,PUBLIC_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'cc-password-check-'+crypto.randomUUID()}});
+    const checked=await temp.auth.signInWithPassword({email,password});
+    if(!checked.error)await temp.auth.signOut({scope:'local'});
+    if(!register && checked.error)throw Error('The email address or password did not match.');
+    let sent;
+    if(register && checked.error){
+      sent=await temp.auth.signUp({email,password,options:{data:{display_name:name}}});
+      if(!sent.error && sent.data.session){await temp.auth.signOut({scope:'local'});sent=await cloud.auth.signInWithOtp({email,options:{shouldCreateUser:false}});}
+    }else sent=await cloud.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
+    if(sent.error)throw sent.error;
+    const confirmed=await Market.verifyEmail(email);
+    if(!confirmed)return;
+    try{
+      const result=await Market.edge('campuscart-access',{action:register?'enroll':'login',handle,password,name,...proof},true);
+      if(result.code)await Market.showCode(result.code);
+    }catch(error){await cloud.auth.signOut({scope:'local'});throw error;}
   }
-  const email=(await digest('campuscart:'+handle))+'@accounts.campuscart.invalid';
-  const {error}=await cloud.auth.signInWithPassword({email,password});
-  if(error)throw Error(humanError(error));
-  Feedback.go(returnPath(),type==='register'?'Account created. You are signed in.':'You are signed in.');
+  Feedback.go(returnPath(),register?'Account created. You are signed in.':'You are signed in.');
 }
 
 async function selectedPhoto(file) {
@@ -359,7 +384,9 @@ async function act(control) {
     const old=legacyRecords(),person=old?.users.find(p=>p.id===sessionStorage.getItem('campuscart.user'));
     if(!person)throw Error('This device profile is unavailable.');exportLegacy(old,person);return;
   }
+  if(action==='recovery-tab'){Market.setRecoveryTab(key);return;}
   if(!gate())return;
+  if(await Market.action(action,key,control))return;
   if(action==='logout'){
     if(model.user.quick && !await Feedback.confirm('Leave quick access?','Closing this session ends access to this temporary profile.','Log out'))return;
     const {error}=await cloud.auth.signOut({scope:'local'});if(error)throw error;
@@ -384,23 +411,28 @@ async function submitForm(box) {
     if(!person?.hash||person.hash!==await digest(person.salt+String(values.get('password'))))throw Error('Those credentials do not match an earlier profile on this device.');
     exportLegacy(old,person);return;
   }
+  if(type==='recover'){await Market.resetPassword(box,values);return;}
   if(!gate())return;
+  if(await Market.submit(type,box,values))return;
   if(type==='change-password'){
     const current=String(values.get('current')), replacement=String(values.get('newPassword'));
     validateNewPassword(replacement);
+    if(replacement!==values.get('confirmPassword'))throw Error('Your new passwords do not match.');
     if(current===replacement)throw Error('Choose a password different from your current password.');
     const identity=await cloud.auth.getUser();
     if(identity.error)throw identity.error;
     const user=identity.data.user;
     if(!user?.email||user.id!==model.user.id||model.user.quick)throw Error('Log in to your regular CampusCart account.');
-    const verified=await cloud.auth.signInWithPassword({email:user.email,password:current});
+    const checker=supabase.createClient(PROJECT_URL,PUBLIC_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'cc-confirm-'+crypto.randomUUID()}});
+    const verified=await checker.auth.signInWithPassword({email:user.email,password:current});
     if(verified.error){
       if(verified.error.code==='invalid_credentials')throw Error('Your current password is incorrect.');
       throw verified.error;
     }
+    await checker.auth.signOut({scope:'local'});
     const {error}=await cloud.auth.updateUser({password:replacement,current_password:current});
     if(error)throw error;
-    box.reset();box.closest('details').open=false;Feedback.notice('Your password has been changed.');return;
+    box.reset();Market.updateStrength(box);Feedback.notice('Your password has been changed.');return;
   }
   if(type==='sell'){
     const data=Object.fromEntries(['name','description','category','condition','campus','course','pickup','status'].map(k=>[k,str(k)]));
@@ -439,7 +471,7 @@ async function submitForm(box) {
 
 async function run(control,work) {
   if(busy)return;busy=true;if(control)control.disabled=true;
-  try{await work();}catch(error){await Feedback.error('Could not finish',humanError(error));}
+  try{await work();}catch(error){if(['settings','messages','forgot'].includes(page)){Feedback.notice(humanError(error),'error');}else{await Feedback.error('Could not finish',humanError(error));}}
   finally{busy=false;if(control)control.disabled=false;}
 }
 function updateFilters() {
@@ -475,7 +507,7 @@ document.addEventListener('change',async e=>{
     catch(error){target.value='';Feedback.error('Photo unavailable',humanError(error));}
     return;
   }
-  if(target.matches('select,input[type="radio"]'))Feedback.notice(target.value+' selected.','info');
+  if(!target.closest('.swal2-popup') && target.matches('select,input[type="radio"]'))Feedback.notice(target.value+' selected.','info');
 });
 function showLoadError(error) {
   const target=app||document.querySelector('#featured');if(!target)return;

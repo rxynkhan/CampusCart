@@ -20,8 +20,18 @@ const Feedback = (() => {
   });
 
   function notice(title, icon = 'success') {
-    if (Swal.isVisible() && !Swal.getPopup()?.classList.contains('swal2-toast')) return;
-    toast.fire({ titleText: title, icon });
+    const current = Swal.getPopup();
+    const show = () => toast.fire({ titleText: title, icon, timer: icon === 'error' ? 6500 : 2400 });
+    if (Swal.isVisible() && current && !current.classList.contains('swal2-toast')) {
+      if (icon === 'info' && !current.classList.contains('swal2-hide')) return;
+      // A confirmation resolves before its closing animation removes the dialog.
+      const observer = new MutationObserver(() => {
+        if (!current.isConnected) { observer.disconnect(); show(); }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      return;
+    }
+    show();
   }
   function remember(title, icon = 'success') {
     try { sessionStorage.setItem(storageKey, JSON.stringify({title, icon})); } catch { /* Navigation also works without session storage. */ }
@@ -61,7 +71,8 @@ const Feedback = (() => {
       'sell.html':'Listing form', 'cart.html':'Your cart', 'checkout.html':'Pickup checkout',
       'wanted.html':'Campus wanted board', 'wishlist.html':'Saved listings', 'account.html':'Your account',
       'login.html':'Log in to CampusCart', 'register.html':'Create your account', 'contact.html':'Campus pickup guide',
-      'confirmation.html':'Pickup details'
+      'confirmation.html':'Pickup details', 'profile.html':'Seller profile', 'settings.html':'Account settings',
+      'messages.html':'Messages', 'forgot.html':'Password recovery'
     };
     const category = dest.searchParams.get('category');
     remember(category ? 'Browsing '+category.toLowerCase() : (names[base] || 'Page opened'), 'info');
