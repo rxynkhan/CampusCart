@@ -15,6 +15,7 @@ let model = null;
 let busy = false;
 let readNumber = 0;
 let filterTimer = 0;
+let openGuidesOnLoad = location.hash === '#buying-guides';
 const photoCache = new Map();
 const escaped = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cash = x => 'Rs '+Number(x).toLocaleString('en-PK');
@@ -139,7 +140,12 @@ function filterProducts(announce=false) {
     ['category','campus','course','semester'].every(k=>f.get(k)==='All'||String(p[k])===f.get(k)));
   const live=filtered.filter(p=>!p.guide),references=filtered.filter(p=>p.guide);
   const message=live.length+' student listing'+(live.length===1?'':'s')+' found';
-  document.querySelector('#results').innerHTML='<p role="status">'+message+'</p>'+(live.length?grid(live):empty('No student listings match','Post what you are looking for or list an item to sell.',link('wanted','Wanted board')))+(references.length?'<h2>Campus buying guides</h2><div class="grid">'+references.map(guideCard).join('')+'</div>':'');
+  document.querySelector('#results').innerHTML='<p role="status">'+message+'</p>'+(live.length?grid(live):empty('No student listings match','Post what you are looking for or list an item to sell.',link('wanted','Wanted board')))+(references.length || location.hash === '#buying-guides' ? '<h2 id="buying-guides" tabindex="-1">Campus buying guides</h2>'+
+      (references.length?'<div class="grid">'+references.map(guideCard).join('')+'</div>':'<p>There are no buying guides to show.</p>'):'');
+  if (openGuidesOnLoad) {
+    document.getElementById('buying-guides')?.focus();
+    openGuidesOnLoad = false;
+  }
   images();
   clearTimeout(filterTimer);
   if(announce) filterTimer=setTimeout(()=>Feedback.notice(message,'info'),350);
