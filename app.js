@@ -114,10 +114,10 @@ function guideCard(p) {
   return '<article class="card guide-card"><a href="'+href('listing',p.id)+'">'+photoTag(p)+'<div class="info"><small>'+escaped(p.category)+'</small><div class="guide-title"><h3>'+escaped(p.name)+'</h3><span aria-hidden="true">↗</span></div></div></a></article>';
 }
 function coverListings() {
-  const live=model.items.filter(p=>!p.hidden&&!p.guide);
+  const live=(model?.items || []).filter(p=>!p.hidden&&!p.guide);
   const el=document.querySelector('#featured'),title=document.querySelector('.market-floor .sectionhead h2');
-  title.textContent=live.length?'Latest listings':'Campus buying guides';
-  el.innerHTML=live.length?live.slice(0,6).map(card).join(''):model.items.filter(p=>p.guide&&!p.hidden).map(guideCard).join('');
+  title.textContent=live.length?'Latest listings':'Demo listings';
+  el.innerHTML=live.length?live.slice(0,6).map(card).join(''):demoListings.slice(0,6).map(demoCard).join('');
 }
 function guideView(p) {
   const matches=model.items.filter(x=>!x.guide&&!x.hidden&&x.category===p.category&&x.status==='Available');
@@ -132,23 +132,55 @@ function card(p) {
 }
 function grid(items) {return items.length?'<div class="grid">'+items.map(card).join('')+'</div>':empty('No listings found','Try another search or category.');}
 
+function demoPhoto(p) {
+  return '<img src="assets/demo/'+escaped(p.id)+'.webp" alt="'+escaped(p.name)+'" loading="lazy">';
+}
+function demoCard(p) {
+  return '<article class="card demo-card"><a href="'+href('listing',p.id)+'">'+demoPhoto(p)+
+    '<div class="info"><small>'+escaped(p.category)+' / Demo</small><h3>'+escaped(p.name)+'</h3><strong>'+cash(p.price)+'</strong>'+
+    '<p>'+escaped(p.description)+'</p><small>'+escaped(p.campus)+' Campus · '+escaped(p.condition)+'</small></div></a></article>';
+}
+function demoView(p) {
+  const attribution=Object.hasOwn(p,'licenseUrl')?' · <a href="'+escaped(p.licenseUrl)+'">'+escaped(p.license)+'</a>':' · '+escaped(p.license);
+  return '<div class="detail"><figure class="demo-photo">'+demoPhoto(p)+'<figcaption><small>Photo: <a href="'+escaped(p.source)+'">'+escaped(p.credit)+
+    '</a>'+attribution+' · Resized</small></figcaption></figure><section><small>'+escaped(p.category)+' / Demo listing</small><h2>'+escaped(p.name)+
+    '</h2><strong>'+cash(p.price)+'</strong><p>'+escaped(p.description)+'</p><dl><dt>Campus</dt><dd>'+escaped(p.campus)+
+    '</dd><dt>Condition</dt><dd>'+escaped(p.condition)+'</dd><dt>Course</dt><dd>'+escaped(p.course)+' · Semester '+p.semester+
+    '</dd></dl><p>Sample product for the CampusCart class project. Pickup unavailable.</p>'+
+    link('products','Browse listings')+'</section></div>';
+}
+
 function filterProducts(announce=false) {
   const filters=document.querySelector('.filters');
   if (!filters) return;
   const f=new FormData(filters), q=String(f.get('q')||'').trim().toLowerCase();
-  const filtered=model.items.filter(p=>!p.hidden && [p.name,p.description,p.category].join(' ').toLowerCase().includes(q) &&
-    ['category','campus','course','semester'].every(k=>f.get(k)==='All'||String(p[k])===f.get(k)));
+  const matches=p=>!p.hidden && [p.name,p.description,p.category].join(' ').toLowerCase().includes(q) &&
+    ['category','campus','course','semester'].every(k=>f.get(k)==='All'||String(p[k])===f.get(k));
+  const filtered=(model?.items || []).filter(matches), examples=demoListings.filter(matches);
   const live=filtered.filter(p=>!p.guide),references=filtered.filter(p=>p.guide);
-  const message=live.length+' student listing'+(live.length===1?'':'s')+' found';
-  document.querySelector('#results').innerHTML='<p role="status">'+message+'</p>'+(live.length?grid(live):empty('No student listings match','Post what you are looking for or list an item to sell.',link('wanted','Wanted board')))+(references.length || location.hash === '#buying-guides' ? '<h2 id="buying-guides" tabindex="-1">Campus buying guides</h2>'+
+  const count=live.length || examples.length;
+  const type=live.length?'student listing':'demo listing';
+  const message=count+' '+type+(count===1?'':'s')+' found';
+  const demos=examples.length?'<h2>Demo listings</h2><div class="grid">'+examples.map(demoCard).join('')+'</div>':'';
+  document.querySelector('#results').innerHTML='<p role="status">'+message+'</p>'+
+    (live.length?grid(live):examples.length?'':empty('No listings match','Try another search or category.',link('wanted','Wanted board')))+
+    demos+(references.length || location.hash === '#buying-guides' ? '<h2 id="buying-guides" tabindex="-1">Campus buying guides</h2>'+
       (references.length?'<div class="grid">'+references.map(guideCard).join('')+'</div>':'<p>There are no buying guides to show.</p>'):'');
-  if (openGuidesOnLoad) {
+  if (openGuidesOnLoad && model) {
     document.getElementById('buying-guides')?.focus();
     openGuidesOnLoad = false;
   }
   images();
   clearTimeout(filterTimer);
   if(announce) filterTimer=setTimeout(()=>Feedback.notice(message,'info'),350);
+}
+
+function renderProducts() {
+  if (!document.querySelector('.filters')) {
+    app.innerHTML='<form class="filters">'+input('q','Search',params.get('q')||'','type="search" maxlength="100"')+
+      select('category','Category',['All',...categories],params.get('category'))+select('campus','Campus',['All',...campuses],params.get('campus'))+select('course','Course',['All',...courses],params.get('course'))+select('semester','Semester',['All',...semesters],params.get('semester'))+'</form><section id="results"></section>';
+  }
+  filterProducts();
 }
 
 function authPage() {
@@ -165,6 +197,8 @@ function authPage() {
 }
 
 function listingPage() {
+  const sample=demoListings.find(p=>p.id===id);
+  if(sample)return demoView(sample);
   const p=itemById(id);
   if(!p||(p.hidden&&!p.mine&&!model.user?.staff))return empty('Listing unavailable','It may have been removed.',link('products','Browse listings'));
   if(p.guide)return guideView(p);
@@ -252,10 +286,7 @@ async function render() {
     case 'settings':await Market.settingsPage();break;
     case 'messages':await Market.messagesPage();break;
     case 'forgot':app.innerHTML=Market.forgotPage();break;
-    case 'products':
-      app.innerHTML='<form class="filters">'+input('q','Search',params.get('q')||'','type="search" maxlength="100"')+
-        select('category','Category',['All',...categories],params.get('category'))+select('campus','Campus',['All',...campuses],params.get('campus'))+select('course','Course',['All',...courses],params.get('course'))+select('semester','Semester',['All',...semesters],params.get('semester'))+'</form><section id="results"></section>';
-      filterProducts();break;
+    case 'products':renderProducts();break;
     case 'login':case 'register':app.innerHTML=authPage();break;
     case 'listing':app.innerHTML=listingPage();break;
     case 'sell':app.innerHTML=sellPage();ListingEditor.mount();break;
@@ -277,6 +308,7 @@ async function refresh() {
   }
   if(sequence!==readNumber)return;
   model=result;
+  document.querySelector('#live-listing-error')?.remove();
   await render();
 }
 
@@ -456,10 +488,20 @@ document.addEventListener('change',async e=>{
 });
 function showLoadError(error) {
   const target=app||document.querySelector('#featured');if(!target)return;
+  if(page==='index'||page==='products'||(page==='listing'&&demoListings.some(p=>p.id===id))){
+    const notice=document.querySelector('#live-listing-error')||document.createElement('div');
+    notice.id='live-listing-error';
+    notice.innerHTML=empty('Live listings could not load',humanError(error),button('retry','Try again'));
+    target.before(notice);
+    return;
+  }
   target.innerHTML=empty('Could not load the marketplace',humanError(error),button('retry','Try again'));
 }
 window.addEventListener('pageshow',()=>{
   const target=app||document.querySelector('#featured');
-  if(target&&!model)target.innerHTML='<p role="status">Loading marketplace…</p>';
+  if(page==='index')coverListings();
+  else if(page==='products')renderProducts();
+  else if(page==='listing'&&demoListings.some(p=>p.id===id))app.innerHTML=listingPage();
+  else if(target&&!model)target.innerHTML='<p role="status">Loading marketplace…</p>';
   refresh().catch(showLoadError);
 });

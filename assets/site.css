@@ -51,6 +51,9 @@ main:not(.home-main){max-width:var(--wide);padding:28px var(--gutter) 68px;margi
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 20px}
 .card{position:relative;min-width:0}.card>a{display:block;text-decoration:none}.card img{width:100%;display:block;object-fit:cover;aspect-ratio:1.64;background:#e8e1d4;border:1px solid #c8c1b6}
 .card .info{padding:12px 0 16px;border-bottom:1px solid var(--line)}
+.demo-card img{object-fit:contain;background:#f2eee6}
+.demo-photo{margin:0;min-width:0}
+.demo-photo figcaption{margin-top:6px}
 .info small:first-child{display:block;text-transform:uppercase;color:#5f4350;letter-spacing:.06em;font-size:.77rem;font-weight:700}
 .card h3{margin:3px 0 7px;color:var(--ink);letter-spacing:-.015em}
 .card strong,.price,.detail strong{color:var(--cobalt);font-size:1.55rem}.info p{color:var(--muted);font-size:.9rem;line-height:1.38}
