@@ -160,8 +160,10 @@ begin
  if jsonb_typeof(p->'photos') is distinct from 'array' then raise exception 'Add at least one product photo.'; end if;
  select coalesce(array_agg(value order by pos),'{}'::text[]) into paths from jsonb_array_elements_text(p->'photos') with ordinality f(value,pos);
  if cardinality(paths)>4 or cardinality(paths)<>(select count(distinct x) from unnest(paths) x) then raise exception 'Choose up to four different photos.'; end if;
- -- Buying guides keep their editorial photos. An older listing can also be taken off sale without a new upload.
- if cardinality(paths)=0 and not (editing and cardinality(item.photo_paths)=0 and (item.owner is null or p->>'status'='Inactive')) then raise exception 'Add at least one product photo.'; end if;
+ -- Keep repository photos on buying guides and classroom listings. Older listings can be taken off sale without a new upload.
+ if cardinality(paths)=0 and not (editing and cardinality(item.photo_paths)=0 and
+   (item.owner is null or p->>'status'='Inactive' or (p->>'status'='Demo' and item.image='assets/demo/'||item.id||'.webp')))
+ then raise exception 'Add at least one product photo.'; end if;
  perform 1 from campuscart.listing_media f where f.path=any(paths) order by f.path for update;
  select count(*) into available_files from campuscart.listing_media f join storage.objects o on o.bucket_id='campuscart-listings' and o.name=f.path
  where f.path=any(paths) and f.target=item_id and ((f.state='ready' and f.actor=me.id and f.owner_id=coalesce(item.owner,me.id))

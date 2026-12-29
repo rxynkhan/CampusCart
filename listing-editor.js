@@ -60,12 +60,13 @@ const ListingEditor = (() => {
     const photos=field('photo','Product photos','<div class="upload-zone"><input id="list-photo" name="photo" type="file" multiple accept="image/jpeg,image/png,image/webp" aria-describedby="photo-help err-photo">'+
       '<small id="photo-help">Add 1 to 4 photos. JPEG, PNG or WebP, up to 6 MB each. The first is the cover.</small></div>')+'<div class="editor-previews" aria-label="Selected product photos"></div>';
     const target=p.id||crypto.randomUUID();
+    const statuses=p.status==='Sold'?['Sold']:p.status==='Demo'||bundledDemoPhoto(p)?['Demo','Inactive']:['Available','Reserved','Inactive'];
     return '<form class="listing-editor" data-form="sell" data-target="'+escaped(target)+'" data-revision="'+(p.revision||0)+'" novalidate>'+
       '<div class="editor-columns"><section class="panel"><h2>Product details</h2>'+title+'<div class="editor-pair">'+category+price+'</div>'+description+
       '<div class="editor-pair">'+select('condition','Condition',conditions,p.condition)+select('campus','Campus',campuses,p.campus)+
       select('course','Course',courses,p.course)+select('semester','Semester',semesters,p.semester)+'</div></section>'+
       '<div><section class="panel"><h2>Photographs</h2>'+photos+'</section><section class="panel"><h2>Pickup details</h2>'+pickup+instructions+'</section></div></div>'+
-      '<div class="editor-submit">'+select('status','Availability',p.status==='Sold'?['Sold']:['Available','Reserved','Inactive'],p.status)+
+      '<div class="editor-submit">'+select('status','Availability',statuses,p.status)+
       '<button type="submit">'+(p.id?'Save changes':'Publish listing')+'</button><span class="editor-status" role="status" aria-live="polite"></span></div></form>';
   }
   function mount(){
@@ -97,7 +98,8 @@ const ListingEditor = (() => {
       case 'pickup':return presets.includes(v)||v===custom?'':'Choose a pickup point.';
       case 'pickupText':return box.elements.pickup.value!==custom||(v && v.length<=160)?'':'Enter the meeting instructions (up to 160 characters).';
       case 'photo':{
-        const legacy=state.item && !state.item.photo_paths?.length && (state.item.guide||box.elements.status.value==='Inactive');
+        const legacy=state.item && !state.item.photo_paths?.length &&
+          (state.item.guide||bundledDemoPhoto(state.item)||box.elements.status.value==='Inactive');
         return state.photos.length||legacy?'':'Add at least one product photo before publishing.';
       }
     }
@@ -105,6 +107,10 @@ const ListingEditor = (() => {
   }
   function drawPhotos(box){
     const state=states.get(box),list=box.querySelector('.editor-previews');
+    if(!state.photos.length&&state.item&&bundledDemoPhoto(state.item)){
+      list.innerHTML='<div class="editor-thumb">'+photoTag(state.item)+'<small>Cover</small></div>';
+      return;
+    }
     list.innerHTML=state.photos.map((f,i)=>'<div class="editor-thumb">'+(f.preview?'<img alt="Selected photo '+(i+1)+'" src="'+f.preview+'">':picture(f.path,'Saved product photo '+(i+1)))+
       '<button type="button" data-remove-image="'+escaped(f.key)+'" aria-label="Remove photo '+(i+1)+'">×</button>'+(i===0?'<small>Cover</small>':'')+'</div>').join('');
     list.querySelectorAll('img[data-product-image]').forEach(load);

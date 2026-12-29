@@ -132,7 +132,7 @@ declare me uuid:=campuscart.active_member(); owner_id uuid; result uuid;
 begin
  if me is null then raise exception 'Sign in to message a seller.'; end if;
  select l.owner into owner_id from campuscart.listings l join campuscart.members m on m.id=l.owner
- where l.id=item and not l.removed and not l.hidden and l.status in ('Available','Reserved') and m.account_status='active';
+ where l.id=item and not l.removed and not l.hidden and l.status in ('Available','Reserved','Demo') and m.account_status='active';
  if owner_id is null or owner_id=me then raise exception 'Choose another seller’s available listing.'; end if;
  insert into public.cc_conversations(listing,buyer,seller) values(item,me,owner_id)
  on conflict(listing,buyer) do nothing returning id into result;
@@ -224,7 +224,7 @@ begin
     where l.status in ('Requested','Accepted') and (l.seller_id=person or o.member=person)) then
    raise exception 'Complete or cancel your open pickups first.'; end if;
  update campuscart.members set account_status=choice where id=person;
- update campuscart.listings set status='Inactive',revision=revision+1 where owner=person and status in ('Available','Reserved') and not removed;
+ update campuscart.listings set status='Inactive',revision=revision+1 where owner=person and status in ('Available','Reserved','Demo') and not removed;
 end $$;
 create function public.cc_account_status(person uuid,choice text) returns void language sql security invoker set search_path='' as $$ select campuscart.account_status(person,choice) $$;
 grant execute on function campuscart.account_status(uuid,text) to service_role;

@@ -46,8 +46,9 @@ create table campuscart.listings (
   semester int not null check(semester between 1 and 8),
   pickup text not null check(pickup in ('Library entrance','Student centre','Main gate','Lab reception')),
   price int not null check(price between 1 and 1000000),
-  status text not null default 'Available' check(status in ('Available','Reserved','Sold','Inactive')),
-  image text not null check(image='photo' or image ~ '^assets/item-[0-5][.]webp$'),
+  status text not null default 'Available' check(status in ('Available','Reserved','Sold','Inactive','Demo')),
+  image text not null check(image='photo' or image ~ '^assets/item-[0-5][.]webp$'
+    or (id ~ '^[a-z0-9-]+$' and image='assets/demo/'||id||'.webp')),
   hidden boolean not null default false, removed boolean not null default false,
   hold uuid, revision integer not null default 1,
   created_at timestamptz not null default now()

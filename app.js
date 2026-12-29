@@ -80,9 +80,12 @@ function gate() {
   return false;
 }
 
+function bundledDemoPhoto(p) {
+  return /^[a-z0-9-]+$/.test(p.id||'') && p.image==='assets/demo/'+p.id+'.webp';
+}
 function photoTag(p,key='') {
   if(p.photo_paths?.length)return ListingEditor.picture(p.photo_paths[0],p.name,key);
-  const preset=/^assets\/item-[0-5]\.webp$/.test(p.image);
+  const preset=/^assets\/item-[0-5]\.webp$/.test(p.image)||bundledDemoPhoto(p);
   const fallback=photoPaths[Math.max(0,categories.indexOf(p.category))];
   const tag=p.image==='photo'?' data-photo="'+escaped(p.id)+'" data-rev="'+p.revision+'"':'';
   return '<img '+(key?'class="'+key+'" ':'')+'src="'+(preset?p.image:fallback)+'" alt="'+escaped(p.name)+'" loading="lazy"'+tag+'>';
@@ -116,8 +119,10 @@ function guideCard(p) {
 function coverListings() {
   const live=(model?.items || []).filter(p=>!p.hidden&&!p.guide);
   const el=document.querySelector('#featured'),title=document.querySelector('.market-floor .sectionhead h2');
-  title.textContent=live.length?'Latest listings':'Demo listings';
-  el.innerHTML=live.length?live.slice(0,6).map(card).join(''):demoListings.slice(0,6).map(demoCard).join('');
+  title.textContent=live.some(p=>p.status!=='Demo')?'Latest listings':live.length||!model?'Demo listings':'Campus buying guides';
+  el.innerHTML=live.length?live.slice(0,6).map(card).join(''):model?
+    model.items.filter(p=>p.guide&&!p.hidden).map(guideCard).join('')||empty('No listings yet','Check the marketplace or list an item.',link('products','Browse listings')):
+    demoListings.slice(0,6).map(demoCard).join('');
 }
 function guideView(p) {
   const matches=model.items.filter(x=>!x.guide&&!x.hidden&&x.category===p.category&&x.status==='Available');
@@ -126,6 +131,7 @@ function guideView(p) {
 }
 function card(p) {
   const saved=model.saved.includes(p.id);
+  if(p.status==='Demo')return demoCard(p);
   return '<article class="card"><a href="'+href('listing',p.id)+'">'+photoTag(p)+'<div class="info"><small>'+escaped(p.category)+' / '+escaped(p.condition)+'</small><h3>'+escaped(p.name)+'</h3><strong>'+cash(p.price)+'</strong><p>'+escaped(p.description)+'</p><small>'+escaped(p.campus)+' Campus · '+escaped(p.status)+'</small><small class="card-pickup">Pickup · '+escaped(p.pickup)+'</small></div></a>'+
     (p.mine?'':CampusPickups.requestButton(p,true))+
     (p.mine?'':button(saved?'unsave':'save',saved?'Saved':'Save',p.id,'class="save-control" aria-pressed="'+saved+'" aria-label="'+escaped((saved?'Unsave ':'Save ')+p.name)+'"'))+'</article>';
@@ -136,18 +142,24 @@ function demoPhoto(p) {
   return '<img src="assets/demo/'+escaped(p.id)+'.webp" alt="'+escaped(p.name)+'" loading="lazy">';
 }
 function demoCard(p) {
-  return '<article class="card demo-card"><a href="'+href('listing',p.id)+'">'+demoPhoto(p)+
+  const photo=p.seller_id?photoTag(p):demoPhoto(p);
+  return '<article class="card demo-card"><a href="'+href('listing',p.id)+'">'+photo+
     '<div class="info"><small>'+escaped(p.category)+' / Demo</small><h3>'+escaped(p.name)+'</h3><strong>'+cash(p.price)+'</strong>'+
-    '<p>'+escaped(p.description)+'</p><small>'+escaped(p.campus)+' Campus · '+escaped(p.condition)+'</small></div></a></article>';
+    '<p>'+escaped(p.description)+'</p><small>'+escaped(p.campus)+' Campus · '+escaped(p.condition)+'</small>'+
+    (p.seller_id?'<small>Listed by '+escaped(p.seller)+'</small>':'')+'</div></a></article>';
 }
 function demoView(p) {
-  const attribution=Object.hasOwn(p,'licenseUrl')?' · <a href="'+escaped(p.licenseUrl)+'">'+escaped(p.license)+'</a>':' · '+escaped(p.license);
-  return '<div class="detail"><figure class="demo-photo">'+demoPhoto(p)+'<figcaption><small>Photo: <a href="'+escaped(p.source)+'">'+escaped(p.credit)+
-    '</a>'+attribution+' · Resized</small></figcaption></figure><section><small>'+escaped(p.category)+' / Demo listing</small><h2>'+escaped(p.name)+
+  const sample=(!p.seller_id||bundledDemoPhoto(p))?demoListings.find(item=>item.id===p.id):null;
+  const attribution=sample?.licenseUrl?' · <a href="'+escaped(sample.licenseUrl)+'">'+escaped(sample.license)+'</a>':' · '+escaped(sample?.license);
+  const credit=sample?'<figcaption><small>Photo: <a href="'+escaped(sample.source)+'">'+escaped(sample.credit)+'</a>'+attribution+' · Resized</small></figcaption>':'';
+  const seller=p.seller_id?'<dt>Listed by</dt><dd><a href="'+href('profile',p.seller_id)+'">'+escaped(p.seller)+'</a></dd>':'';
+  const action=p.mine?link('sell','Edit listing',p.id):p.seller_id?button('start-chat','Message seller',p.id):'';
+  const photo=p.seller_id?ListingEditor.gallery(p):demoPhoto(p);
+  return '<div class="detail"><figure class="demo-photo">'+photo+credit+'</figure><section><small>'+escaped(p.category)+' / Demo listing</small><h2>'+escaped(p.name)+
     '</h2><strong>'+cash(p.price)+'</strong><p>'+escaped(p.description)+'</p><dl><dt>Campus</dt><dd>'+escaped(p.campus)+
     '</dd><dt>Condition</dt><dd>'+escaped(p.condition)+'</dd><dt>Course</dt><dd>'+escaped(p.course)+' · Semester '+p.semester+
-    '</dd></dl><p>Sample product for the CampusCart class project. Pickup unavailable.</p>'+
-    link('products','Browse listings')+'</section></div>';
+    '</dd>'+seller+'</dl><p>Sample product for the CampusCart class project. Pickup unavailable.</p>'+
+    '<div class="buttons">'+action+link('products','Browse listings')+'</div></section></div>';
 }
 
 function filterProducts(announce=false) {
@@ -156,8 +168,9 @@ function filterProducts(announce=false) {
   const f=new FormData(filters), q=String(f.get('q')||'').trim().toLowerCase();
   const matches=p=>!p.hidden && [p.name,p.description,p.category].join(' ').toLowerCase().includes(q) &&
     ['category','campus','course','semester'].every(k=>f.get(k)==='All'||String(p[k])===f.get(k));
-  const filtered=(model?.items || []).filter(matches), examples=demoListings.filter(matches);
-  const live=filtered.filter(p=>!p.guide),references=filtered.filter(p=>p.guide);
+  const filtered=(model?.items || []).filter(matches);
+  const examples=model?filtered.filter(p=>p.status==='Demo'):demoListings.filter(matches);
+  const live=filtered.filter(p=>!p.guide&&p.status!=='Demo'),references=filtered.filter(p=>p.guide);
   const count=live.length || examples.length;
   const type=live.length?'student listing':'demo listing';
   const message=count+' '+type+(count===1?'':'s')+' found';
@@ -197,11 +210,12 @@ function authPage() {
 }
 
 function listingPage() {
-  const sample=demoListings.find(p=>p.id===id);
+  const sample=!model&&demoListings.find(p=>p.id===id);
   if(sample)return demoView(sample);
   const p=itemById(id);
   if(!p||(p.hidden&&!p.mine&&!model.user?.staff))return empty('Listing unavailable','It may have been removed.',link('products','Browse listings'));
   if(p.guide)return guideView(p);
+  if(p.status==='Demo')return demoView(p);
   const saved=model.saved.includes(id), inCart=model.cart.includes(id);
   const actions=p.mine?(p.locked?link('account','Manage pickup'):link('sell','Edit listing',id)):
     (p.status==='Available'?(inCart?link('cart','View cart'):button('add','Add to cart',id)):'')+
