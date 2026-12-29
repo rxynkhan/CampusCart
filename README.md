@@ -1,6 +1,6 @@
 # CampusCart
 
-Iqra University’s student marketplace, built by Rayyan Khan, Umar Afaq and Muhammad Sami for ICT Theory, Fall 2026.
+Iqra University’s student marketplace, built by Rayyan Khan and Umar Afaq for ICT Theory, Fall 2026.
 
 [Open the marketplace](https://rxynkhan.github.io/CampusCart/)
 
