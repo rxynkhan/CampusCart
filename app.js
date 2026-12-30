@@ -42,10 +42,32 @@ function passwordField(key, label, creating, hintId) {
     '<small id="'+hintId+'">'+hint+'</small></div>';
 }
 
-const usernameGuide = 'Use 3 to 40 letters and numbers only. No spaces or special characters.';
+const usernameGuide = 'Username must contain at least one letter and one number (3 to 40 characters). No spaces or special characters.';
+const studentIdGuide = 'Enter an Iqra University student ID in the format IU00-0000-0000.';
 const displayNameGuide = 'Enter a display name using letters and spaces only (up to 60 characters).';
-const validNewUsername = value => /^[A-Za-z0-9]{3,40}$/.test(value);
+const validNewUsername = value => /^[A-Za-z0-9]{3,40}$/.test(value) && /[A-Za-z]/.test(value) && /[0-9]/.test(value);
 const validExistingUsername = value => /^[A-Za-z0-9][A-Za-z0-9_.-]{2,39}$/.test(value);
+const validStudentId = value => /^[Ii][Uu][0-9]{2}-[0-9]{4}-[0-9]{4}$/.test(value);
+
+function identifierFields(registering=false) {
+  return '<div><p><strong>Enter either your username or student ID.</strong> Leave the other field blank.</p>'+
+    input('username','CampusCart username','','maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Rayyan123" aria-describedby="username-hint"')+
+    '<small id="username-hint">'+(registering?'3 to 40 characters, including at least one letter and one number. No spaces or special characters.':'Use the username you registered with.')+'</small></div>'+
+    '<p class="identifier-or">OR</p><div>'+
+    input('studentId','Iqra University student ID','','maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="IU00-0000-0000" aria-describedby="student-id-hint"')+
+    '<small id="student-id-hint">Format: IU00-0000-0000</small></div>';
+}
+function readAccountIdentifier(values,registering=false) {
+  const username=String(values.get('username')||'').trim(), studentId=String(values.get('studentId')||'').trim();
+  if(Boolean(username)===Boolean(studentId))throw Error('Enter either a username or an Iqra student ID, not both.');
+  if(studentId){
+    if(!validStudentId(studentId))throw Error(studentIdGuide);
+    return {handle:studentId.toLowerCase(),identifierType:'studentId'};
+  }
+  if(validStudentId(username))throw Error('Enter your student ID in the Iqra student ID field.');
+  if(!(registering?validNewUsername(username):validExistingUsername(username)))throw Error(usernameGuide);
+  return {handle:username.toLowerCase(),identifierType:'username'};
+}
 function validateDisplayName(name) {
   if (!name || name.length > 60 || !/^\p{L}+(?: +\p{L}+)*$/u.test(name)) throw Error(displayNameGuide);
 }
@@ -210,11 +232,10 @@ function authPage() {
   const next=params.has('next')?'?next='+encodeURIComponent(returnPath()):'';
   const alt='<a href="'+(register?'login':'register')+'.html'+next+'">'+(register?'Already registered? Log in':'Create an account')+'</a>'+(register?'':' · <a href="forgot.html">Forgot password?</a>');
   const fields=(register?'<div>'+input('name','Display name','','required maxlength="60" autocomplete="nickname" aria-describedby="display-name-hint"')+'<small id="display-name-hint">Letters and spaces only.</small></div>':'')+
-    '<div>'+input('student','CampusCart username','','required minlength="3" maxlength="40" autocomplete="username" autocapitalize="none" aria-describedby="username-hint"')+
-    '<small id="username-hint">'+(register?'3 to 40 letters and numbers only. No special characters.':'Letters and numbers. Existing usernames still work.')+'</small></div>'+
+    identifierFields(register)+
     passwordField('password','CampusCart password',register,'password-hint')+
     (register?Market.strength('password')+Market.questionFields():'');
-  return '<div class="auth-pair">'+panel('<h2>'+(register?'Join CampusCart':'Welcome back')+'</h2><p>'+(register?'Choose a username and password. Save your recovery code when it appears.':'Sign in to see your listings, conversations and pickups.')+'</p>'+form(page,fields,register?'Create account':'Log in','novalidate')+'<p>'+alt+'</p>')+
+  return '<div class="auth-pair">'+panel('<h2>'+(register?'Join CampusCart':'Welcome back')+'</h2><p>'+(register?'Choose a username or student ID and a password. Save your recovery code when it appears.':'Sign in to see your listings, conversations and pickups.')+'</p>'+form(page,fields,register?'Create account':'Log in','novalidate')+'<p>'+alt+'</p>')+
     '<section class="panel quick-panel"><h2>Browse as a guest</h2><p>Look through student listings and buying guides.</p>'+link('products','Browse marketplace')+'</section></div>';
 }
 
@@ -336,15 +357,13 @@ async function refresh() {
 }
 
 async function authenticate(type,values) {
-  const username=String(values.get('student')||'').trim(), password=String(values.get('password')||'');
-  const register=type==='register';
-  if(!(register?validNewUsername(username):validExistingUsername(username)))throw Error(usernameGuide);
-  const handle=username.toLowerCase();
+  const password=String(values.get('password')||''), register=type==='register';
+  const identifier=readAccountIdentifier(values,register);
   if(!password)throw Error('Enter your password.');
   const name=String(values.get('name')||'').trim();
   if(register){validateDisplayName(name);validateNewPassword(password);}
   const proof=register?Market.readQuestions(values):{};
-  const result=await Market.edge('campuscart-access',{action:register?'register':'login',handle,password,name,...proof});
+  const result=await Market.edge('campuscart-access',{action:register?'register':'login',...identifier,password,name,...proof});
   const {error}=await cloud.auth.setSession({access_token:result.access_token,refresh_token:result.refresh_token});
   if(error)throw error;
   if(register && result.code)await Market.showCode(result.code);

@@ -14,9 +14,25 @@ const encoder = new TextEncoder();
 const pepperKey = crypto.subtle.importKey("raw",encoder.encode(pepper),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
 const hex = (b:ArrayBuffer) => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2,"0")).join("");
 const signed = async (value:string) => hex(await crypto.subtle.sign("HMAC",await pepperKey,encoder.encode("CampusCart recovery v1|"+value)));
-// Existing punctuation-based usernames remain usable for login and recovery.
+// Existing identifiers remain usable for login and recovery; new usernames must mix ASCII letters and digits.
 export const validHandle = (s:string) => /^[A-Za-z0-9][A-Za-z0-9_.-]{2,39}$/.test(s);
-export const validNewHandle = (s:string) => /^[A-Za-z0-9]{3,40}$/.test(s);
+export const validNewHandle = (s:string) => /^[A-Za-z0-9]{3,40}$/.test(s) && /[A-Za-z]/.test(s) && /[0-9]/.test(s);
+export const validStudentId = (s:string) => /^[Ii][Uu][0-9]{2}-[0-9]{4}-[0-9]{4}$/.test(s);
+export const usernameGuide = "Username must contain at least one letter and one number (3 to 40 characters). No spaces or special characters.";
+export const studentIdGuide = "Enter an Iqra University student ID in the format IU00-0000-0000.";
+
+export function accountIdentifier(value:unknown,kind:unknown,registering=false) {
+  const input=typeof value==="string"?value.trim():"";
+  // Infer the identifier only for older cached clients that sent a single field.
+  const type=kind===undefined?(validStudentId(input)?"studentId":"username"):kind;
+  if(type==="studentId"){
+    if(!validStudentId(input))throw new Fault(400,studentIdGuide);
+  }else if(type==="username"){
+    if(validStudentId(input))throw new Fault(400,"Enter your student ID in the Iqra student ID field.");
+    if(!(registering?validNewHandle(input):validHandle(input)))throw new Fault(400,usernameGuide);
+  }else throw new Fault(400,"Choose a username or Iqra student ID.");
+  return {handle:input.toLowerCase(),identifierType:type};
+}
 export const validDisplayName = (s:string) => s.length<=60 && /^\p{L}+(?: +\p{L}+)*$/u.test(s);
 export async function alias(handle:string) {
   return hex(await crypto.subtle.digest("SHA-256",encoder.encode("campuscart:"+handle)))+"@accounts.campuscart.invalid";

@@ -1,13 +1,12 @@
 import { cleanListingPhotos } from "../_shared/media.ts";
-import {admin,alias,answerHashes,codeHash,db,equal,Fault,identity,limit,newCode,passwordRule,questions,recheck,recoveryFor,serve,validHandle} from "../_shared/account.ts";
+import {admin,alias,answerHashes,codeHash,db,equal,Fault,identity,limit,newCode,passwordRule,questions,recheck,recoveryFor,serve,accountIdentifier} from "../_shared/account.ts";
 
-const missing="Please enter your username along with your recovery code or security question answers.";
-const mismatch=()=>new Fault(400,"The username and recovery details did not match.");
+const missing="Please enter your username or Iqra student ID along with your recovery code or security question answers.";
+const mismatch=()=>new Fault(400,"The account identifier and recovery details did not match.");
 serve(async(req,p)=>{
   if(p.action==="reset"){
-    const handle=String(p.username||"").trim().toLowerCase();
-    if(!handle)throw new Fault(400,missing);
-    if(!validHandle(handle))throw mismatch();
+    if(typeof p.username!=="string" || !p.username.trim())throw new Fault(400,missing);
+    const {handle}=accountIdentifier(p.username,p.identifierType);
     if(p.method!=="code"&&p.method!=="questions")throw new Fault(400,"Choose a recovery method.");
     const pairs=p.method==="questions"?questions(p):null;
     if(!pairs && (typeof p.code!=="string" || !p.code.trim()))throw new Fault(400,"Enter your recovery code.");

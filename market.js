@@ -7,7 +7,6 @@ const Market = (() => {
     street:'What was the name of a street you remember?', keepsake:'What is a keepsake you would never give away?'
   };
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  const missingUsername = 'Please enter your username along with your recovery code or security question answers.';
   const raw = (values,key) => String(values.get(key)||'');
   const newPasswordFields = () => passwordField('newPassword','New password',true,'new-password-help')+
     strength('newPassword')+input('confirmPassword','Confirm new password','','type="password" required autocomplete="new-password"');
@@ -84,14 +83,14 @@ const Market = (() => {
     return result;
   }
   async function showCode(code){
-    await dialog.fire({titleText:'Save your recovery code',html:'<p>Save this code in a password manager or take a screenshot before continuing. Use it with your CampusCart username.</p><p class="recovery-code">'+escaped(code)+'</p>',
+    await dialog.fire({titleText:'Save your recovery code',html:'<p>Save this code in a password manager or take a screenshot before continuing. Use it with your CampusCart username or Iqra student ID.</p><p class="recovery-code">'+escaped(code)+'</p>',
       confirmButtonText:'I saved my code',allowOutsideClick:false,allowEscapeKey:false,showCloseButton:false});
   }
   function forgotPage() {
-    return '<section class="panel settings-block"><h2>Reset your password</h2><p>Use the username you registered with and one of your backup methods.</p>'+
+    return '<section class="panel settings-block"><h2>Reset your password</h2><p>Use the username or Iqra student ID you registered with and one of your backup methods.</p>'+
       '<div class="method-tabs" role="group" aria-label="Recovery method">'+button('recovery-tab','Recover with Secret Code','code','aria-pressed="true"')+
       button('recovery-tab','Recover with Security Questions','questions','aria-pressed="false"')+'</div>'+
-      form('recover',input('username','CampusCart username','','autocomplete="username" maxlength="40" autocapitalize="none" required')+
+      form('recover',identifierFields(false)+
        '<div id="proof">'+input('code','Secret recovery code','','autocomplete="off" spellcheck="false" maxlength="80" required')+'</div>'+
        newPasswordFields(),'Reset password','novalidate data-method="code"')+'<p><a href="login.html">Back to login</a></p></section>';
   }
@@ -104,14 +103,13 @@ const Market = (() => {
     Feedback.notice(key==='code'?'Secret code selected.':'Security questions selected.','info');
   }
   async function resetPassword(box,v){
-    const username=raw(v,'username').trim(),method=box.dataset.method;
-    if(!username){box.elements.username.focus();throw Error(missingUsername);}
+    const {handle,identifierType}=readAccountIdentifier(v),method=box.dataset.method;
     const proof=method==='questions'?readQuestions(v):{code:raw(v,'code').trim()};
     if(method==='code'&&!proof.code)throw Error('Enter your recovery code.');
     const newPassword=raw(v,'newPassword');
     validateNewPassword(newPassword);
     if(newPassword!==raw(v,'confirmPassword'))throw Error('Your new passwords do not match.');
-    const result=await edge('campuscart-account',{action:'reset',username,method,newPassword,...proof});
+    const result=await edge('campuscart-account',{action:'reset',username:handle,identifierType,method,newPassword,...proof});
     box.reset();if(result.code)await showCode(result.code);
     await cloud.auth.signOut({scope:'local'}).catch(()=>{});
     Feedback.go('login.html','Password reset. Sign in with your new password.');
