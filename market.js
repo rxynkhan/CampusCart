@@ -154,7 +154,7 @@ const Market = (() => {
       cloud.from('cc_contact_settings').select('phone,phone_public').eq('member',person).maybeSingle(),regular?accountCall('info'):Promise.resolve(null)]);
     if(contactResult.error)throw contactResult.error;
     const contact=contactResult.data||{};
-    const details=form('profile-save',input('displayName','Display name',profile.name,'required maxlength="60" autocomplete="nickname"')+
+    const details=form('profile-save','<div>'+input('displayName','Display name',profile.name,'required maxlength="60" autocomplete="nickname" aria-describedby="profile-name-hint"')+'<small id="profile-name-hint">Letters and spaces only.</small></div>'+
       '<label>Bio<textarea name="bio" rows="3" maxlength="450" placeholder="Tell buyers a little about yourself">'+escaped(profile.bio)+'</textarea></label>'+
       input('phone','Phone number',contact.phone,'type="tel" maxlength="40" autocomplete="tel" placeholder="+92"')+
       '<label class="checkline"><input type="checkbox" name="publicPhone"'+(contact.phone_public?' checked':'')+'> Show my phone number on my public profile</label>','Save profile');
@@ -322,9 +322,11 @@ const Market = (() => {
   }
   async function submit(type,box,v){
     switch(type){
-      case 'profile-save':
-        await rpc('cc_save_profile',{p_name:raw(v,'displayName').trim(),p_bio:raw(v,'bio').trim(),p_phone:raw(v,'phone').trim(),p_public:v.has('publicPhone')});
+      case 'profile-save':{
+        const name=raw(v,'displayName').trim();validateDisplayName(name);
+        await rpc('cc_save_profile',{p_name:name,p_bio:raw(v,'bio').trim(),p_phone:raw(v,'phone').trim(),p_public:v.has('publicPhone')});
         await refresh();Feedback.notice('Profile and phone privacy saved.');break;
+      }
       case 'avatar-save':{
         const data=await selectedPhoto(v.get('avatar'));if(!data)throw Error('Choose a picture first.');
         const blob=await (await fetch(data)).blob();

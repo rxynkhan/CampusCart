@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 
-const handle='qa-student', member=crypto.randomUUID(), session=crypto.randomUUID();
+const handle='qastudent7', legacyHandle='qa-student', member=crypto.randomUUID(), session=crypto.randomUUID();
 const email='recovery-fixture@example.invalid', originalPassword='Original1!Fixture';
 const oldPassword=()=>account.password;
 const account={password:originalPassword,destination:null};
@@ -15,8 +15,8 @@ globalThis.ccMock=()=>({
     let data;
     if(name==='cc_registration_slot'||name==='cc_session_ok')data=true;
     else if(name==='cc_username_service'){
-      if(command==='proof')data=p.member===member || p.handle===handle?record:null;
-      if(command==='destination')data=p.handle===handle?account.destination:null;
+      if(command==='proof')data=p.member===member || [handle,legacyHandle].includes(p.handle)?record:null;
+      if(command==='destination')data=[handle,legacyHandle].includes(p.handle)?account.destination:null;
       if(command==='reserve'){data=!record;if(data){account.destination=p.destination;record={member,version:1,...p.proof};}}
     }else if(name==='cc_recovery_service'){
       if(command==='limit')data=!blocked;
@@ -53,11 +53,25 @@ async function invoke(fn,body,auth=false){
   const res=await fn(req);return {status:res.status,p:await res.json()};
 }
 const answers={q1:'school',a1:'  River   Road  ',q2:'book',a2:'Saffron Tree'};
-const enrollment={action:'register',handle,name:'Seller',password:originalPassword,...answers};
+const enrollment={action:'register',handle,name:'Rayyan Khan',password:originalPassword,...answers};
+for(const invalid of ['qa-student','qa_student','qa.student','qa@name','qa student','ab','a'.repeat(41),'Ｋhan',12345]){
+  const res=await invoke(access,{...enrollment,handle:invalid});
+  assert.equal(res.status,400);assert.match(res.p.error,/letters and numbers only/);
+}
+for(const name of ['Rayyan123','123','Rayyan@Khan','Rayyan-Khan','Rayyan_Khan','Rayyan\tKhan','',42,'a'.repeat(61)]){
+  const res=await invoke(access,{...enrollment,name});
+  assert.equal(res.status,400);assert.match(res.p.error,/letters and spaces only/);
+}
+assert.equal(record,null);
 assert.equal((await invoke(access,{...enrollment,password:'weak'})).status,400);
 let reply=await invoke(access,enrollment);assert.equal(reply.status,200);
 assert.equal((await invoke(access,enrollment)).status,409);
-assert.equal((await invoke(access,{action:'login',handle,password:originalPassword})).status,200);
+assert.equal((await invoke(access,{action:'login',handle:handle.toUpperCase(),password:originalPassword})).status,200);
+assert.equal((await invoke(access,{action:'login',handle:legacyHandle,password:originalPassword})).status,200);
+for(const invalid of ['other-name','qa@name','qa student','qa_name','qa.name',12345]){
+  const res=await invoke(access,{action:'login',handle:invalid,password:originalPassword});
+  assert.equal(res.status,400);assert.match(res.p.error,/letters and numbers only/);
+}
 assert.equal((await invoke(access,{action:'login',handle,password:'wrong'})).status,401);
 const code=reply.p.code;
 assert.match(code,/^[A-Z2-9]{5}(-[A-Z2-9]{5}){4}$/);

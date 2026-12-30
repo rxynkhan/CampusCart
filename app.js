@@ -42,6 +42,14 @@ function passwordField(key, label, creating, hintId) {
     '<small id="'+hintId+'">'+hint+'</small></div>';
 }
 
+const usernameGuide = 'Use 3 to 40 letters and numbers only. No spaces or special characters.';
+const displayNameGuide = 'Enter a display name using letters and spaces only (up to 60 characters).';
+const validNewUsername = value => /^[A-Za-z0-9]{3,40}$/.test(value);
+const validExistingUsername = value => /^[A-Za-z0-9][A-Za-z0-9_.-]{2,39}$/.test(value);
+function validateDisplayName(name) {
+  if (!name || name.length > 60 || !/^\p{L}+(?: +\p{L}+)*$/u.test(name)) throw Error(displayNameGuide);
+}
+
 function validateNewPassword(password) {
   if (Array.from(password).length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) ||
       !/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/.test(password) || !/[0-9]/.test(password)) throw Error(passwordGuide);
@@ -201,8 +209,9 @@ function authPage() {
   const register=page==='register';
   const next=params.has('next')?'?next='+encodeURIComponent(returnPath()):'';
   const alt='<a href="'+(register?'login':'register')+'.html'+next+'">'+(register?'Already registered? Log in':'Create an account')+'</a>'+(register?'':' · <a href="forgot.html">Forgot password?</a>');
-  const fields=(register?input('name','Display name','','required maxlength="60" autocomplete="nickname"'):'')+
-    input('student','CampusCart username or student ID','','required minlength="3" maxlength="40" autocomplete="username" autocapitalize="none"')+
+  const fields=(register?'<div>'+input('name','Display name','','required maxlength="60" autocomplete="nickname" aria-describedby="display-name-hint"')+'<small id="display-name-hint">Letters and spaces only.</small></div>':'')+
+    '<div>'+input('student','CampusCart username','','required minlength="3" maxlength="40" autocomplete="username" autocapitalize="none" aria-describedby="username-hint"')+
+    '<small id="username-hint">'+(register?'3 to 40 letters and numbers only. No special characters.':'Letters and numbers. Existing usernames still work.')+'</small></div>'+
     passwordField('password','CampusCart password',register,'password-hint')+
     (register?Market.strength('password')+Market.questionFields():'');
   return '<div class="auth-pair">'+panel('<h2>'+(register?'Join CampusCart':'Welcome back')+'</h2><p>'+(register?'Choose a username and password. Save your recovery code when it appears.':'Sign in to see your listings, conversations and pickups.')+'</p>'+form(page,fields,register?'Create account':'Log in','novalidate')+'<p>'+alt+'</p>')+
@@ -327,12 +336,13 @@ async function refresh() {
 }
 
 async function authenticate(type,values) {
-  const handle=String(values.get('student')||'').trim().toLowerCase(), password=String(values.get('password')||'');
+  const username=String(values.get('student')||'').trim(), password=String(values.get('password')||'');
   const register=type==='register';
-  if(!/^[a-z0-9][a-z0-9_.-]{2,39}$/.test(handle))throw Error('Start your username with a letter or number. Use 3 to 40 characters.');
+  if(!(register?validNewUsername(username):validExistingUsername(username)))throw Error(usernameGuide);
+  const handle=username.toLowerCase();
   if(!password)throw Error('Enter your password.');
   const name=String(values.get('name')||'').trim();
-  if(register){validateNewPassword(password);if(!name||name.length>60)throw Error('Enter a display name of up to 60 characters.');}
+  if(register){validateDisplayName(name);validateNewPassword(password);}
   const proof=register?Market.readQuestions(values):{};
   const result=await Market.edge('campuscart-access',{action:register?'register':'login',handle,password,name,...proof});
   const {error}=await cloud.auth.setSession({access_token:result.access_token,refresh_token:result.refresh_token});

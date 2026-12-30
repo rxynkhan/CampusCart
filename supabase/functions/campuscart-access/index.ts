@@ -1,18 +1,22 @@
-import {admin,alias,answerHashes,codeHash,Fault,limit,newCode,passwordClient,passwordRule,questions,serve,usernameService,validHandle} from "../_shared/account.ts";
+import {admin,alias,answerHashes,codeHash,Fault,limit,newCode,passwordClient,passwordRule,questions,serve,usernameService,validHandle,validNewHandle,validDisplayName} from "../_shared/account.ts";
 
 serve(async(req,p)=>{
-  const handle=String(p.handle||"").trim().toLowerCase(),password=p.password;
-  if(!validHandle(handle))throw new Fault(400,"Use a username of 3 to 40 characters.");
-  if(typeof password!=="string" || !password)throw new Fault(400,"Enter your password.");
+  const username=typeof p.handle==="string"?p.handle.trim():"",password=p.password;
   const registering=p.action==="register";
   if(!registering && p.action!=="login")throw new Fault(400,"Choose registration or login.");
+  const usernameGuide="Use 3 to 40 letters and numbers only. No spaces or special characters.";
+  if(!(registering?validNewHandle(username):validHandle(username)))throw new Fault(400,usernameGuide);
+  const handle=username.toLowerCase();
+  if(typeof password!=="string" || !password)throw new Fault(400,"Enter your password.");
+  const name=typeof p.name==="string"?p.name.trim():"";
+  if(registering){
+    if(!validDisplayName(name))throw new Fault(400,"Enter a display name using letters and spaces only (up to 60 characters).");
+    passwordRule(password);
+  }
   await limit(req,handle,registering?"register":"login");
   const lookup={handle,legacy_alias:await alias(handle)};
   let email:string,code:string|undefined,known=true;
   if(registering){
-    const name=String(p.name||"").trim();
-    if(!name||name.length>60)throw new Fault(400,"Enter a display name of up to 60 characters.");
-    passwordRule(password);
     const pairs=questions(p),salt=crypto.randomUUID(),ticket=crypto.randomUUID();
     code=newCode();
     const proof={salt,code_hash:await codeHash(salt,code),...await answerHashes(salt,pairs)};
@@ -30,6 +34,10 @@ serve(async(req,p)=>{
     known=Boolean(destination);email=destination||lookup.legacy_alias;
   }
   const {data,error}=await passwordClient().auth.signInWithPassword({email,password});
-  if(!known||error||!data.session)throw new Fault(registering?503:401,registering?"Your account was created. Log in with your username and password.":"The username or password does not match.");
+  if(!known||error||!data.session){
+    // Do not disclose whether an older punctuation-based username belongs to an account.
+    if(!registering && !validNewHandle(username))throw new Fault(400,usernameGuide+" Existing accounts can still sign in with their original credentials.");
+    throw new Fault(registering?503:401,registering?"Your account was created. Log in with your username and password.":"The username or password does not match.");
+  }
   return {access_token:data.session.access_token,refresh_token:data.session.refresh_token,...(code?{code}:{})};
 });

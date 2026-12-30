@@ -14,7 +14,10 @@ const encoder = new TextEncoder();
 const pepperKey = crypto.subtle.importKey("raw",encoder.encode(pepper),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
 const hex = (b:ArrayBuffer) => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2,"0")).join("");
 const signed = async (value:string) => hex(await crypto.subtle.sign("HMAC",await pepperKey,encoder.encode("CampusCart recovery v1|"+value)));
-export const validHandle = (s:string) => /^[a-z0-9][a-z0-9_.-]{2,39}$/.test(s);
+// Existing punctuation-based usernames remain usable for login and recovery.
+export const validHandle = (s:string) => /^[A-Za-z0-9][A-Za-z0-9_.-]{2,39}$/.test(s);
+export const validNewHandle = (s:string) => /^[A-Za-z0-9]{3,40}$/.test(s);
+export const validDisplayName = (s:string) => s.length<=60 && /^\p{L}+(?: +\p{L}+)*$/u.test(s);
 export async function alias(handle:string) {
   return hex(await crypto.subtle.digest("SHA-256",encoder.encode("campuscart:"+handle)))+"@accounts.campuscart.invalid";
 }
